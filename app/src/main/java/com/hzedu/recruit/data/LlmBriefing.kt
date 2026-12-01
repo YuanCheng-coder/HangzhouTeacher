@@ -64,12 +64,21 @@ headcount 是这次公告的总招聘人数。conditions 只保留学历、教�
         return Regex(""""$key"\s*:\s*"((?:\\.|[^"\\])*)"""").find(raw)?.groupValues?.get(1)
     }
 
-    fun complete(config: LlmConfig, title: String, body: String): LlmResult {
-        if (!config.enabled || config.apiKey.isBlank()) return LlmResult.Skipped
+    fun chatModel(model: String): String {
+        val chosen = model.trim()
+        return if (chosen.isEmpty() || chosen.equals("deepseek-reasoner", ignoreCase = true)) {
+            LlmConfig.DEFAULT_MODEL
+        } else {
+            chosen
+        }
+    }
+
+    fun requestBody(model: String, title: String, body: String): JSONObject {
         val user = "标题：${title.take(120)}\n正文：${clip(body)}"
-        val payload = JSONObject()
-            .put("model", config.model.ifBlank { LlmConfig.DEFAULT_MODEL })
+        return JSONObject()
+            .put("model", chatModel(model))
             .put("temperature", 0)
+            .put("thinking", JSONObject().put("type", "disabled"))
             .put("response_format", JSONObject().put("type", "json_object"))
             .put(
                 "messages",
@@ -77,6 +86,11 @@ headcount 是这次公告的总招聘人数。conditions 只保留学历、教�
                     .put(JSONObject().put("role", "system").put("content", SYSTEM.trim()))
                     .put(JSONObject().put("role", "user").put("content", user)),
             )
+    }
+
+    fun complete(config: LlmConfig, title: String, body: String): LlmResult {
+        if (!config.enabled || config.apiKey.isBlank()) return LlmResult.Skipped
+        val payload = requestBody(config.model, title, body)
         val request = Request.Builder()
             .url(endpoint(config.baseUrl))
             .header("Authorization", "Bearer ${config.apiKey}")

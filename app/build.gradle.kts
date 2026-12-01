@@ -25,8 +25,8 @@ android {
         applicationId = "com.hzedu.recruit"
         minSdk = 26
         targetSdk = 34
-        versionCode = 14
-        versionName = "1.8.4"
+        versionCode = 15
+        versionName = "1.8.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "LLM_API_KEY", "\"${localProperty("llm.apiKey")}\"")
     }
@@ -87,5 +87,20 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     debugImplementation("androidx.compose.ui:ui-tooling")
+}
+
+// The unit-test android.jar stubs org.json. Put the real library ahead of that jar.
+tasks.withType<Test>().configureEach {
+    doFirst {
+        val ordered = classpath.files.toList()
+        val stubs = ordered.filter { file ->
+            val name = file.name
+            name == "android.jar" || name.startsWith("mockable-") || name.contains("mockable-android")
+        }
+        if (stubs.isNotEmpty()) {
+            classpath = project.files(ordered.filterNot { it in stubs } + stubs)
+        }
+    }
 }

@@ -3,7 +3,9 @@ package com.hzedu.recruit
 import com.hzedu.recruit.data.LlmBriefing
 import com.hzedu.recruit.data.LlmConfig
 import com.hzedu.recruit.model.RecruitChannel
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -28,6 +30,29 @@ class LlmBriefingTest {
         assertNull(brief?.conditions)
         assertNull(brief?.exam)
         assertEquals(RecruitChannel.UNKNOWN, brief?.recruitChannel)
+    }
+
+    @Test
+    fun requestDisablesThinkingAndKeepsTheFastChatModel() {
+        val body = LlmBriefing.requestBody("deepseek-chat", "公告", "招聘计划：若干")
+        assertThinkingOff(body, "deepseek-chat")
+        assertEquals("json_object", body.getJSONObject("response_format").getString("type"))
+        assertFalse(body.has("reasoning_effort"))
+
+        val reasoner = LlmBriefing.requestBody("deepseek-reasoner", "公告", "招聘计划")
+        assertThinkingOff(reasoner, "deepseek-chat")
+
+        val saved = LlmBriefing.requestBody("my-saved-model", "公告", "招聘计划")
+        assertThinkingOff(saved, "my-saved-model")
+
+        val blank = LlmBriefing.requestBody("  ", "公告", "招聘计划")
+        assertThinkingOff(blank, "deepseek-chat")
+        assertEquals("system", blank.getJSONArray("messages").getJSONObject(0).getString("role"))
+    }
+
+    private fun assertThinkingOff(body: JSONObject, model: String) {
+        assertEquals(model, body.getString("model"))
+        assertEquals("disabled", body.getJSONObject("thinking").getString("type"))
     }
 
     @Test
