@@ -38,6 +38,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hzedu.recruit.ui.BulletinScreen
+import com.hzedu.recruit.ui.CalendarScreen
 import com.hzedu.recruit.ui.DetailScreen
 import com.hzedu.recruit.ui.FeedScreen
 import com.hzedu.recruit.ui.MineScreen
@@ -68,6 +69,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
     var tab by remember { mutableStateOf(Tab.Feed) }
     var selectedUrl by remember { mutableStateOf<String?>(null) }
     var searchOpen by remember { mutableStateOf(false) }
+    var calendarOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var canNotify by remember { mutableStateOf(notificationsAllowed(context)) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -79,6 +81,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
         }
     }
     BackHandler(enabled = searchOpen && selectedUrl == null) { searchOpen = false }
+    BackHandler(enabled = calendarOpen && selectedUrl == null) { calendarOpen = false }
     BackHandler(enabled = selectedUrl != null) { selectedUrl = null }
 
     val notice = state.notices.find { it.url == selectedUrl }
@@ -99,6 +102,15 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
             onQuery = viewModel::setQuery,
             onOpenNotice = { selectedUrl = it.url },
             onClose = { searchOpen = false },
+        )
+        return
+    }
+    if (calendarOpen) {
+        CalendarScreen(
+            notices = state.notices,
+            commutes = state.commutes,
+            onBack = { calendarOpen = false },
+            onOpenNotice = { selectedUrl = it.url },
         )
         return
     }
@@ -139,6 +151,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
                     onRefresh = viewModel::refresh,
                     onOpenNotice = { selectedUrl = it.url },
                     onOpenSearch = { searchOpen = true },
+                    onOpenCalendar = { calendarOpen = true },
                     onShowAll = {
                         viewModel.showAll()
                         tab = Tab.Bulletin
@@ -165,6 +178,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
                     onDistrict = viewModel::setDistrict,
                     onToggleYear = viewModel::toggleYear,
                     onToggleSigning = viewModel::toggleSigning,
+                    onToggleClosingSoon = viewModel::toggleClosingSoon,
                     onShowAll = viewModel::showAll,
                 )
                 Tab.Signup -> SignupScreen()

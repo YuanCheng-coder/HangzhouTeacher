@@ -29,6 +29,7 @@ data class UiState(
     val query: String = "",
     val thisYearOnly: Boolean = true,
     val signingOnly: Boolean = false,
+    val closingSoonOnly: Boolean = false,
     val reminderHour: Int = 8,
     val reminderMinute: Int = 0,
     val reminderEnabled: Boolean = true,
@@ -82,19 +83,25 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setEmployment(value: Employment?) {
-        _state.update { it.copy(employment = if (it.employment == value) null else value, signingOnly = false) }
+        _state.update {
+            it.copy(
+                employment = if (it.employment == value) null else value,
+                signingOnly = false,
+                closingSoonOnly = false,
+            )
+        }
     }
 
     fun focusEmployment(value: Employment) {
-        _state.update { it.copy(employment = value, signingOnly = false) }
+        _state.update { it.copy(employment = value, signingOnly = false, closingSoonOnly = false) }
     }
 
     fun focusSigning() {
-        _state.update { it.copy(signingOnly = true, employment = null) }
+        _state.update { it.copy(signingOnly = true, employment = null, closingSoonOnly = false) }
     }
 
     fun showAll() {
-        _state.update { it.copy(employment = null, signingOnly = false) }
+        _state.update { it.copy(employment = null, signingOnly = false, closingSoonOnly = false) }
     }
 
     fun setDistrict(value: String?) {
@@ -110,7 +117,24 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleSigning() {
-        _state.update { it.copy(signingOnly = !it.signingOnly, employment = if (!it.signingOnly) null else it.employment) }
+        _state.update {
+            it.copy(
+                signingOnly = !it.signingOnly,
+                employment = if (!it.signingOnly) null else it.employment,
+                closingSoonOnly = false,
+            )
+        }
+    }
+
+    fun toggleClosingSoon() {
+        _state.update {
+            val enable = !it.closingSoonOnly
+            it.copy(
+                closingSoonOnly = enable,
+                signingOnly = false,
+                employment = if (enable) null else it.employment,
+            )
+        }
     }
 
     fun setReminderTime(hour: Int, minute: Int) {

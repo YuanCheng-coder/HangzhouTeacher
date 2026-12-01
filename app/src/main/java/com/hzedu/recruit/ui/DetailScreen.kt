@@ -52,7 +52,7 @@ fun DetailScreen(notice: Notice, commute: Commute?, onBack: () -> Unit) {
     var copied by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val status = signupPhrase(notice, today)
-    val deadline = NoticeRules.deadline(notice.signupText)
+    val deadlineLine = NoticeRules.deadlineLine(notice, today)
     val portal = SourceCatalog.portalFor(notice.district)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -101,9 +101,14 @@ fun DetailScreen(notice: Notice, commute: Commute?, onBack: () -> Unit) {
                 Text(formatMonthDay(notice.publishedOn), color = Muted)
             }
             Text(notice.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
-            Text(status.text, color = if (status.hot) RadarRed else Muted, fontWeight = FontWeight.SemiBold)
-            if (deadline != null && !status.hot) {
-                Text("报名截止 ${deadline.monthValue}月${deadline.dayOfMonth}日", color = Muted, fontSize = 13.sp)
+            if (deadlineLine != null) {
+                Text(
+                    deadlineLine.text,
+                    color = if (deadlineLine.urgent) RadarRed else Muted,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else {
+                Text(status.text, color = if (status.hot) RadarRed else Muted, fontWeight = FontWeight.SemiBold)
             }
             if (commute != null) {
                 Text(

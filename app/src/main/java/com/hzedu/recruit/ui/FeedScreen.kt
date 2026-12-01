@@ -46,6 +46,7 @@ fun FeedScreen(
     onRefresh: () -> Unit,
     onOpenNotice: (Notice) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onShowAll: () -> Unit,
     onShowEstablishment: () -> Unit,
     onShowContract: () -> Unit,
@@ -60,7 +61,25 @@ fun FeedScreen(
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text("杭教招聘", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "杭教招聘",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "日历",
+                    color = RadarRed,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable(onClick = onOpenCalendar)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
             Text("杭州教师编制和编外", color = Muted, fontSize = 13.sp)
             Spacer(Modifier.height(10.dp))
             Text(
