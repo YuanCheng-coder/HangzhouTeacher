@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import com.hzedu.recruit.model.Employment
 import com.hzedu.recruit.model.Notice
-import com.hzedu.recruit.model.Stage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -51,18 +50,32 @@ class NoticeRepository(context: Context) {
 
     suspend fun sync(): SyncReport = withContext(Dispatchers.IO) {
         val fresh = fetchAll()
-        val enriched = enrich(fresh.notices)
+        val year = LocalDate.now().year.toString()
+        val pending = dao.all().map { it.toNotice() }.filter { notice ->
+            !notice.summarized && notice.publishedOn?.startsWith(year) == true
+        }
+        val pool = (fresh.notices + pending).distinctBy { it.url }
+        val enriched = enrich(pool)
         val merged = dedupe(enriched)
         val now = System.currentTimeMillis()
         for (notice in merged) {
             val previous = dao.find(notice.url)
             if (previous == null && dao.insert(notice.toEntity(now, now)) != -1L) continue
             val stored = previous ?: dao.find(notice.url) ?: continue
+            val freshSummary = notice.summarized
             dao.update(
                 notice.toEntity(stored.firstSeenAt, now).copy(
                     signupText = notice.signupText ?: stored.signupText,
                     excerpt = notice.excerpt ?: stored.excerpt,
-                    headcount = notice.headcount ?: stored.headcount,
+                    headcount = when {
+                        freshSummary -> notice.headcount ?: stored.headcount
+                        stored.headcount != null -> stored.headcount
+                        else -> notice.headcount
+                    },
+                    conditions = if (freshSummary) notice.conditions else notice.conditions ?: stored.conditions,
+                    exam = if (freshSummary) notice.exam else notice.exam ?: stored.exam,
+                    recruitChannel = if (freshSummary) notice.recruitChannel.name else stored.recruitChannel,
+                    summarized = freshSummary || stored.summarized,
                     employment = when {
                         notice.employment != Employment.OTHER -> notice.employment.name
                         else -> stored.employment
@@ -114,6 +127,7 @@ class NoticeRepository(context: Context) {
         return posts.mapNotNull { post ->
             val classified = NoticeRules.classify(post.title, source.mode)
             if (!classified.relevant) return@mapNotNull null
+            val brief = NoticeRules.brief(post.title)
             Notice(
                 url = post.url,
                 title = post.title,
@@ -123,23 +137,30 @@ class NoticeRepository(context: Context) {
                 district = source.district,
                 employment = classified.employment,
                 stage = classified.stage,
-                headcount = NoticeRules.headcount(post.title),
+                headcount = brief.headcount,
                 signupText = null,
                 excerpt = null,
                 firstSeenAt = System.currentTimeMillis(),
+                conditions = brief.conditions,
+                exam = brief.exam,
+                recruitChannel = brief.recruitChannel,
             )
         }
     }
 
-    private fun enrich(notices: List<Notice>): List<Notice> {
+    private suspend fun enrich(notices: List<Notice>): List<Notice> {
         val year = LocalDate.now().year.toString()
+        val done = dao.all().filter { it.summarized }.map { it.url }.toSet()
         val targets = notices
             .filter { notice ->
-                notice.publishedOn?.startsWith(year) == true &&
-                    (notice.stage == Stage.OPENING || notice.title.contains("…") || notice.title.contains("..."))
+                notice.url !in done && (
+                    notice.publishedOn?.startsWith(year) == true ||
+                        notice.title.contains("…") ||
+                        notice.title.contains("...")
+                    )
             }
             .sortedByDescending { it.publishedOn.orEmpty() }
-            .take(16)
+            .take(30)
             .map { it.url }
             .toSet()
         if (targets.isEmpty()) return notices
@@ -170,15 +191,21 @@ class NoticeRepository(context: Context) {
                 else -> NoticeRules.refineEmployment(notice.employment, plain)
             }
             val stage = if (again != null && again.relevant) again.stage else notice.stage
+            val brief = NoticeRules.brief("$title $plain")
             notice.copy(
                 title = title,
                 employment = employment,
                 stage = stage,
-                headcount = notice.headcount ?: NoticeRules.headcount(plain),
+                headcount = brief.headcount ?: notice.headcount,
                 signupText = NoticeRules.signupSnippet(plain),
                 excerpt = lead(plain, title),
+                conditions = brief.conditions,
+                exam = brief.exam,
+                recruitChannel = brief.recruitChannel,
+                summarized = true,
             )
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.e("HzRecruit", "brief ${notice.url}", error)
             notice
         }
     }
@@ -253,4 +280,8 @@ private fun Notice.toEntity(firstSeenAt: Long, updatedAt: Long) = NoticeEntity(
     excerpt = excerpt,
     firstSeenAt = firstSeenAt,
     updatedAt = updatedAt,
+    conditions = conditions,
+    exam = exam,
+    recruitChannel = recruitChannel.name,
+    summarized = summarized,
 )

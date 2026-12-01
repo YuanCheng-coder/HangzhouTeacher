@@ -21,6 +21,13 @@ enum class SourceMode {
     MIXED,
 }
 
+enum class RecruitChannel {
+    SOCIAL,
+    CAMPUS,
+    BOTH,
+    UNKNOWN,
+}
+
 data class Notice(
     val url: String,
     val title: String,
@@ -34,4 +41,8 @@ data class Notice(
     val signupText: String?,
     val excerpt: String?,
     val firstSeenAt: Long,
+    val conditions: String? = null,
+    val exam: String? = null,
+    val recruitChannel: RecruitChannel = RecruitChannel.UNKNOWN,
+    val summarized: Boolean = false,
 )

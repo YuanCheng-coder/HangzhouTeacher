@@ -2,6 +2,7 @@ package com.hzedu.recruit
 
 import com.hzedu.recruit.data.NoticeRules
 import com.hzedu.recruit.model.Employment
+import com.hzedu.recruit.model.RecruitChannel
 import com.hzedu.recruit.model.SourceMode
 import com.hzedu.recruit.model.Stage
 import org.junit.Assert.assertEquals
@@ -54,6 +55,54 @@ class NoticeRulesTest {
         assertTrue(NoticeRules.matchesSubject("杭州市教育局所属事业单位公开招聘公告", setOf("语文")))
         assertTrue(NoticeRules.matchesSubject("诚聘小学语文教师", setOf("语文")))
         assertFalse(NoticeRules.matchesSubject("诚聘数学教师（非事业）", setOf("语文")))
+    }
+
+    @Test
+    fun cityAnnouncementSummaryCoversCountConditionsExamAndBothChannels() {
+        val text = "对通过资格初审人数不足招聘计划3倍的岗位不开考。" +
+            "公开招聘事业编制人员171名。招聘对象包括在职教师、应届毕业生和社会人员。" +
+            "应届毕业生须取得本科及以上学历。社会人员指具有研究生学历、硕士及以上学位的人员。" +
+            "其他人员报名时必须具备适用的教师资格证书。部分2026届毕业生暂不要求提供教师资格证书。" +
+            "年龄要求在1987年4月1日以后出生。考试包括笔试和面试。"
+        val brief = NoticeRules.brief(text)
+        assertEquals(171, brief.headcount)
+        assertEquals(RecruitChannel.BOTH, brief.recruitChannel)
+        assertEquals("笔试+面试", brief.exam)
+        assertEquals("应届本科及以上，社会人员须研究生，多数岗位须有教师资格证，1987年4月后出生", brief.conditions)
+    }
+
+    @Test
+    fun schoolTableSummarySumsPostsAndKeepsInterviewOnly() {
+        val text = "现公开招聘高中教师。招聘岗位 序号 学科 招聘人数 1 语文 3 2 数学 2 3 物理 1 " +
+            "招聘条件 1.研究生及以上学历，相关学科背景；2.有三年以上教学经验可适当放宽学历要求。" +
+            "报名方式：由学校电话通知面试。"
+        val brief = NoticeRules.brief(text)
+        assertEquals(6, brief.headcount)
+        assertEquals(RecruitChannel.UNKNOWN, brief.recruitChannel)
+        assertEquals("面试", brief.exam)
+        assertEquals("研究生及以上，三年以上教学经验可放宽学历", brief.conditions)
+    }
+
+    @Test
+    fun campusOnlyAndSocialOnlyAreDistinct() {
+        val campus = NoticeRules.brief("面向2026届高校应届毕业生校园招聘教师10名，只进行笔试。")
+        assertEquals(10, campus.headcount)
+        assertEquals(RecruitChannel.CAMPUS, campus.recruitChannel)
+        assertEquals("笔试", campus.exam)
+
+        val social = NoticeRules.brief(
+            "面向社会公开招聘教师4名，不组织笔试，直接面试。报考条件：本科及以上学历，须取得教师资格证，35周岁以下。",
+        )
+        assertEquals(4, social.headcount)
+        assertEquals(RecruitChannel.SOCIAL, social.recruitChannel)
+        assertEquals("面试", social.exam)
+        assertEquals("本科及以上，须有教师资格证，35周岁以下", social.conditions)
+    }
+
+    @Test
+    fun ratioWordingIsNotAHeadcount() {
+        assertNull(NoticeRules.headcount("招聘计划3倍的岗位不开考"))
+        assertEquals(1, NoticeRules.headcount("诚聘小学英语教师1名（非事业）"))
     }
 
     @Test

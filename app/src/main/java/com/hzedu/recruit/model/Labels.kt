@@ -6,6 +6,13 @@ fun employmentLabel(employment: Employment): String = when (employment) {
     Employment.OTHER -> "未注明"
 }
 
+fun channelLabel(channel: RecruitChannel): String = when (channel) {
+    RecruitChannel.SOCIAL -> "社招"
+    RecruitChannel.CAMPUS -> "校招"
+    RecruitChannel.BOTH -> "都有"
+    RecruitChannel.UNKNOWN -> "未写明"
+}
+
 fun stageLabel(stage: Stage): String = when (stage) {
     Stage.OPENING -> "公告"
     Stage.PROGRESS -> "进展"

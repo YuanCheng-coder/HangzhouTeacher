@@ -88,7 +88,7 @@ fun DetailScreen(notice: Notice, commute: Commute?, onBack: () -> Unit) {
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            if (notice.headcount != null) Text("公告里写的人数约 ${notice.headcount} 人")
+            NoticeSummary(notice, compact = false)
             if (deadline != null) {
                 val ended = deadline.isBefore(LocalDate.now())
                 Text(if (ended) "报名截止 ${deadline.monthValue}月${deadline.dayOfMonth}日，已经过了" else "报名截止 ${deadline.monthValue}月${deadline.dayOfMonth}日")

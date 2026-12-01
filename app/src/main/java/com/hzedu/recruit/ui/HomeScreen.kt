@@ -564,12 +564,7 @@ private fun NoticeCard(notice: Notice, today: LocalDate, commute: Commute?, onCl
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    buildString {
-                        append(notice.district)
-                        append(" · ")
-                        append(notice.sourceName)
-                        notice.headcount?.let { append(" · ${it}人") }
-                    },
+                    "${notice.district} · ${notice.sourceName}",
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -581,6 +576,7 @@ private fun NoticeCard(notice: Notice, today: LocalDate, commute: Commute?, onCl
                     Badge(commute.label(), commuteColor(commute.band))
                 }
             }
+            NoticeSummary(notice, compact = true)
         }
     }
 }
