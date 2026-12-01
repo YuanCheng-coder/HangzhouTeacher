@@ -1,0 +1,156 @@
+package com.hzedu.recruit.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.hzedu.recruit.data.Commute
+import com.hzedu.recruit.data.CommuteLocator
+import com.hzedu.recruit.data.NoticeRepository
+import com.hzedu.recruit.data.SettingsStore
+import com.hzedu.recruit.model.Employment
+import com.hzedu.recruit.model.Notice
+import com.hzedu.recruit.remind.ReminderScheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class UiState(
+    val loading: Boolean = true,
+    val refreshing: Boolean = false,
+    val notices: List<Notice> = emptyList(),
+    val errors: List<String> = emptyList(),
+    val syncedAt: Long? = null,
+    val employment: Employment? = null,
+    val district: String? = null,
+    val query: String = "",
+    val thisYearOnly: Boolean = true,
+    val signingOnly: Boolean = false,
+    val reminderHour: Int = 8,
+    val reminderMinute: Int = 0,
+    val reminderEnabled: Boolean = true,
+    val homeAddress: String = "",
+    val locating: Boolean = false,
+    val addressError: String? = null,
+    val commutes: Map<String, Commute> = emptyMap(),
+)
+
+class RecruitViewModel(app: Application) : AndroidViewModel(app) {
+    private val repository = NoticeRepository(app)
+    private val settings = SettingsStore(app)
+    private val locator = CommuteLocator(app)
+
+    private val _state = MutableStateFlow(
+        UiState(
+            reminderHour = settings.hour,
+            reminderMinute = settings.minute,
+            reminderEnabled = settings.reminderEnabled,
+            homeAddress = settings.homeAddress,
+        ),
+    )
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val cached = repository.load()
+            val syncedAt = settings.lastSyncAt.takeIf { it > 0L }
+            _state.update { it.copy(loading = cached.isEmpty(), notices = cached, syncedAt = syncedAt) }
+            remeasure(cached)
+            refresh()
+            launch(Dispatchers.IO) { ReminderScheduler.ensure(app) }
+        }
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _state.update { it.copy(refreshing = true, loading = it.notices.isEmpty()) }
+            val report = repository.sync()
+            _state.update {
+                it.copy(
+                    loading = false,
+                    refreshing = false,
+                    notices = report.notices,
+                    errors = report.errors,
+                    syncedAt = report.syncedAt,
+                )
+            }
+            remeasure(report.notices)
+        }
+    }
+
+    fun setEmployment(value: Employment?) {
+        _state.update { it.copy(employment = if (it.employment == value) null else value, signingOnly = false) }
+    }
+
+    fun setDistrict(value: String?) {
+        _state.update { it.copy(district = if (it.district == value) null else value) }
+    }
+
+    fun setQuery(value: String) {
+        _state.update { it.copy(query = value) }
+    }
+
+    fun toggleYear() {
+        _state.update { it.copy(thisYearOnly = !it.thisYearOnly) }
+    }
+
+    fun toggleSigning() {
+        _state.update { it.copy(signingOnly = !it.signingOnly, employment = if (!it.signingOnly) null else it.employment) }
+    }
+
+    fun setReminderTime(hour: Int, minute: Int) {
+        settings.hour = hour
+        settings.minute = minute
+        settings.reminderEnabled = true
+        _state.update {
+            it.copy(reminderHour = hour, reminderMinute = minute, reminderEnabled = true)
+        }
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) { ReminderScheduler.reschedule(app) }
+    }
+
+    fun setReminderEnabled(enabled: Boolean) {
+        settings.reminderEnabled = enabled
+        _state.update { it.copy(reminderEnabled = enabled) }
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) { ReminderScheduler.reschedule(app) }
+    }
+
+    fun saveHomeAddress(raw: String) {
+        val text = raw.trim()
+        viewModelScope.launch {
+            if (text.isEmpty()) {
+                settings.clearHome()
+                _state.update {
+                    it.copy(homeAddress = "", commutes = emptyMap(), locating = false, addressError = null)
+                }
+                return@launch
+            }
+            _state.update { it.copy(locating = true, addressError = null) }
+            val geo = withContext(Dispatchers.IO) { locator.locateAddress(text) }
+            if (geo == null) {
+                _state.update {
+                    it.copy(locating = false, addressError = "没有定位到这个地址，加上区和路名会更准确")
+                }
+                return@launch
+            }
+            settings.saveHome(text, geo)
+            val commutes = withContext(Dispatchers.IO) { locator.measure(geo, _state.value.notices) }
+            _state.update {
+                it.copy(homeAddress = text, commutes = commutes, locating = false, addressError = null)
+            }
+        }
+    }
+
+    private fun remeasure(notices: List<Notice>) {
+        val home = settings.homeGeo() ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(locating = true) }
+            val commutes = withContext(Dispatchers.IO) { locator.measure(home, notices) }
+            _state.update { it.copy(commutes = commutes, locating = false) }
+        }
+    }
+}
