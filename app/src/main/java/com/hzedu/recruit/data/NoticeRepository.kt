@@ -168,7 +168,7 @@ class NoticeRepository(context: Context) {
                     notice.title.contains("…") ||
                     notice.title.contains("...")
                 if (!recent) return@filter false
-                val needBody = row?.summarized != true
+                val needBody = row?.summarized != true || NoticeBody.storedLooksClipped(row.excerpt)
                 val needLlm = llm.enabled && row?.briefByLlm != true
                 needBody || needLlm
             }
@@ -199,6 +199,7 @@ class NoticeRepository(context: Context) {
             } else {
                 notice.title
             }
+            val article = ListParser.articleText(html).ifBlank { lead(plain, title) }
             val source = SourceCatalog.sources.firstOrNull { it.id == notice.sourceId }
             val again = source?.let { NoticeRules.classify(title, it.mode) }
             val employment = when {
@@ -215,7 +216,7 @@ class NoticeRepository(context: Context) {
                 stage = stage,
                 headcount = brief.headcount ?: notice.headcount,
                 signupText = NoticeRules.signupSnippet(plain),
-                excerpt = lead(plain, title),
+                excerpt = article.takeIf { it.isNotBlank() }?.let { NoticeBody.limit(it) },
                 conditions = brief.conditions,
                 exam = brief.exam,
                 recruitChannel = brief.recruitChannel,
@@ -232,7 +233,7 @@ class NoticeRepository(context: Context) {
     private fun lead(plain: String, title: String): String {
         val anchor = title.take(12)
         val start = plain.indexOf(anchor).let { if (it >= 0) it else 0 }
-        return plain.substring(start).replace(Regex("\\s+"), " ").trim().take(220)
+        return plain.substring(start).replace(Regex("\\s+"), " ").trim()
     }
 
     private fun listUrl(source: OfficialSource, page: Int): String {

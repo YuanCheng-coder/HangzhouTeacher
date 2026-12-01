@@ -98,6 +98,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
             favorite = notice.url in state.favoriteUrls,
             onToggleFavorite = { viewModel.toggleFavorite(notice.url) },
             onBack = { selectedUrl = null },
+            refreshing = state.refreshing,
         )
         return
     }

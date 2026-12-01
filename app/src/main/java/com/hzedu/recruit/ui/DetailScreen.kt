@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hzedu.recruit.data.Commute
+import com.hzedu.recruit.data.NoticeBody
 import com.hzedu.recruit.data.NoticeRules
 import com.hzedu.recruit.data.SourceCatalog
 import com.hzedu.recruit.model.Notice
@@ -42,6 +44,7 @@ import com.hzedu.recruit.model.employmentLabel
 import com.hzedu.recruit.model.formatMonthDay
 import com.hzedu.recruit.ui.theme.Amber
 import com.hzedu.recruit.ui.theme.Far
+import com.hzedu.recruit.ui.theme.Ink
 import com.hzedu.recruit.ui.theme.Muted
 import com.hzedu.recruit.ui.theme.RadarRed
 import com.hzedu.recruit.ui.theme.Teal
@@ -54,6 +57,7 @@ fun DetailScreen(
     favorite: Boolean,
     onToggleFavorite: () -> Unit,
     onBack: () -> Unit,
+    refreshing: Boolean = false,
 ) {
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
@@ -158,8 +162,12 @@ fun DetailScreen(
                     fontSize = 14.sp,
                 )
             }
-            if (!notice.excerpt.isNullOrBlank()) {
-                Text(notice.excerpt, fontSize = 14.sp, lineHeight = 22.sp)
+            val body = notice.excerpt?.trim().orEmpty()
+            val waiting = refreshing && (body.isEmpty() || NoticeBody.storedLooksClipped(body))
+            if (waiting) {
+                Text("正在读取", color = Muted, fontSize = 15.sp)
+            } else if (body.isNotEmpty()) {
+                NoticeBodyText(notice.url, body)
             }
             TextButton(onClick = {
                 val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -172,6 +180,44 @@ fun DetailScreen(
                 fontSize = 12.sp,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun NoticeBodyText(url: String, text: String) {
+    var expanded by remember(url) { mutableStateOf(false) }
+    val collapsible = NoticeBody.shouldCollapse(text)
+    val shown = if (collapsible && !expanded) NoticeBody.preview(text) else text.trim()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            NoticeBody.paragraphs(shown).forEach { paragraph ->
+                Text(
+                    paragraph,
+                    color = Ink,
+                    fontSize = 16.sp,
+                    lineHeight = 24.sp,
+                )
+            }
+        }
+        if (collapsible) {
+            TextButton(
+                onClick = { expanded = !expanded },
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                Text(
+                    if (expanded) "收起" else "展开全文",
+                    color = RadarRed,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }
