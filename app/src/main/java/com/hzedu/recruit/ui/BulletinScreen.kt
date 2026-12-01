@@ -22,6 +22,7 @@ import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -55,6 +56,7 @@ fun BulletinScreen(
     onDistrict: (String?) -> Unit,
     onToggleYear: () -> Unit,
     onToggleSigning: () -> Unit,
+    onToggleClosingSoon: () -> Unit,
     onShowAll: () -> Unit,
 ) {
     val today = LocalDate.now()
@@ -71,10 +73,21 @@ fun BulletinScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         Row(Modifier.fillMaxWidth()) {
-            TabText("全部", state.employment == null && !state.signingOnly, onShowAll, Modifier.weight(1f))
+            TabText("全部", state.employment == null && !state.signingOnly && !state.closingSoonOnly, onShowAll, Modifier.weight(1f))
             TabText("编制", state.employment == Employment.ESTABLISHMENT, { onEmployment(Employment.ESTABLISHMENT) }, Modifier.weight(1f))
             TabText("编外", state.employment == Employment.CONTRACT, { onEmployment(Employment.CONTRACT) }, Modifier.weight(1f))
             TabText("报名中", state.signingOnly, onToggleSigning, Modifier.weight(1f))
+        }
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
+            FilterChip(
+                selected = state.closingSoonOnly,
+                onClick = onToggleClosingSoon,
+                label = { Text("即将截止") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = RadarRed.copy(alpha = 0.12f),
+                    selectedLabelColor = RadarRed,
+                ),
+            )
         }
         Text(
             text = state.query.ifBlank { "搜索公告、学校、学科" },

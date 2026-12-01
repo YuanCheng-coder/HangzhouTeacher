@@ -12,9 +12,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.hzedu.recruit.data.Commute
 import com.hzedu.recruit.data.NoticeRules
 import com.hzedu.recruit.data.SearchSuggest
+import com.hzedu.recruit.data.SettingsStore
 import com.hzedu.recruit.model.Employment
 import com.hzedu.recruit.model.Notice
 import com.hzedu.recruit.model.Stage
@@ -48,7 +51,8 @@ fun filteredNotices(state: UiState, today: LocalDate): List<Notice> {
     return yearScoped(state, today).filter { notice ->
         val kind = state.employment == null || notice.employment == state.employment
         val signing = !state.signingOnly || NoticeRules.isSigning(notice, today)
-        kind && signing
+        val closing = !state.closingSoonOnly || NoticeRules.isClosingSoon(notice, today)
+        kind && signing && closing
     }
 }
 
@@ -77,6 +81,19 @@ fun RadarNoticeCard(
             )
             if (notice.stage == Stage.PUBLICITY || notice.stage == Stage.PROGRESS) {
                 Text("  [${stageWord(notice)}]", color = Muted, fontSize = 13.sp)
+            }
+            if (fitsCurrentPrefs(notice)) {
+                Text(
+                    "适合",
+                    color = RadarRed,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(RadarRed.copy(alpha = 0.12f))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
             }
             Spacer(Modifier.weight(1f))
             Text(formatMonthDay(notice.publishedOn), color = Muted, fontSize = 12.sp)
@@ -118,6 +135,13 @@ private fun cardMeta(notice: Notice, status: SignupPhrase, commute: Commute?): S
 }
 
 data class SignupPhrase(val text: String, val hot: Boolean)
+
+@Composable
+private fun fitsCurrentPrefs(notice: Notice): Boolean {
+    val context = LocalContext.current
+    val store = remember { SettingsStore(context) }
+    return NoticeRules.fitsPreferences(notice, store.districts, store.subjects)
+}
 
 fun signupPhrase(notice: Notice, today: LocalDate): SignupPhrase {
     val deadline = NoticeRules.deadline(notice.signupText)

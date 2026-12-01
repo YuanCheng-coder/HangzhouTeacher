@@ -221,7 +221,7 @@ fun MineScreen(
             }
         }
         Section(title = "提醒里关注的范围") {
-            Text("不选就是不限。这里只影响通知。", color = Muted, fontSize = 12.sp)
+            Text("不选的话，通知不限，公告上也不标。对上的公告会标「适合」。", color = Muted, fontSize = 12.sp)
             Text("区县", fontWeight = FontWeight.SemiBold)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),

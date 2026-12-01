@@ -7,6 +7,7 @@ import com.hzedu.recruit.model.SourceMode
 import com.hzedu.recruit.model.Stage
 import java.time.DateTimeException
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 data class Classification(
     val relevant: Boolean,
@@ -19,6 +20,11 @@ data class NoticeBrief(
     val conditions: String?,
     val exam: String?,
     val recruitChannel: RecruitChannel,
+)
+
+data class DeadlineLine(
+    val text: String,
+    val urgent: Boolean,
 )
 
 /**
@@ -38,6 +44,8 @@ object NoticeRules {
         "语文", "数学", "英语", "科学", "物理", "化学", "生物", "政治", "历史", "地理",
         "体育", "音乐", "美术", "信息", "心理", "幼儿园", "小学", "初中", "高中",
     )
+
+    const val CLOSING_SOON_DAYS = 7L
 
     fun classify(title: String, mode: SourceMode): Classification {
         if (!relevant(title, mode)) return Classification(relevant = false)
@@ -114,6 +122,37 @@ object NoticeRules {
         if (notice.stage != Stage.OPENING) return false
         val end = deadline(notice.signupText) ?: return false
         return !end.isBefore(today)
+    }
+
+    /** 仍在报名，且截止日在今天起的 withinDays 天内（含今天和最后一天）。 */
+    fun isClosingSoon(notice: Notice, today: LocalDate, withinDays: Long = CLOSING_SOON_DAYS): Boolean {
+        if (!isSigning(notice, today)) return false
+        val end = deadline(notice.signupText) ?: return false
+        return ChronoUnit.DAYS.between(today, end) <= withinDays
+    }
+
+    /**
+     * 提醒里保存的区县或学科对上了才返回 true。
+     * 两边都没选时不标，避免把「不限」显示成全部适合。
+     */
+    fun fitsPreferences(notice: Notice, districts: Set<String>, subjects: Set<String>): Boolean {
+        if (districts.isEmpty() && subjects.isEmpty()) return false
+        val districtHit = notice.district in districts
+        val subjectHit = subjects.any { it.isNotEmpty() && it in notice.title }
+        return districtHit || subjectHit
+    }
+
+    /** 详情页用的一行截止状态。倒计时写在同一行里，不再另起一行重复。 */
+    fun deadlineLine(notice: Notice, today: LocalDate): DeadlineLine? {
+        val end = deadline(notice.signupText) ?: return null
+        val date = "${end.monthValue}月${end.dayOfMonth}日"
+        if (isSigning(notice, today)) {
+            val days = ChronoUnit.DAYS.between(today, end)
+            val remain = if (days <= 0L) "今日截止" else "剩${days}天"
+            return DeadlineLine("报名截止 $date · $remain", urgent = true)
+        }
+        if (end.isBefore(today)) return DeadlineLine("报名截止 $date · 已结束", urgent = false)
+        return DeadlineLine("报名截止 $date", urgent = false)
     }
 
     fun matchesSubject(title: String, selected: Set<String>): Boolean {
