@@ -45,4 +45,5 @@ data class Notice(
     val exam: String? = null,
     val recruitChannel: RecruitChannel = RecruitChannel.UNKNOWN,
     val summarized: Boolean = false,
+    val briefByLlm: Boolean = false,
 )

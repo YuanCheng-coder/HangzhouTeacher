@@ -59,6 +59,29 @@ class SettingsStore(context: Context) {
         prefs.edit().remove(KEY_HOME).remove(KEY_LAT).remove(KEY_LNG).apply()
     }
 
+    var llmEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LLM, false)
+        set(value) = prefs.edit().putBoolean(KEY_LLM, value).apply()
+
+    var llmApiKey: String
+        get() = prefs.getString(KEY_LLM_KEY, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_LLM_KEY, value.trim()).apply()
+
+    var llmModel: String
+        get() = prefs.getString(KEY_LLM_MODEL, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_LLM_MODEL, value.trim()).apply()
+
+    var llmBaseUrl: String
+        get() = prefs.getString(KEY_LLM_URL, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_LLM_URL, value.trim()).apply()
+
+    fun llmConfig(): LlmConfig = LlmConfig(
+        enabled = llmEnabled && llmApiKey.isNotBlank(),
+        apiKey = llmApiKey,
+        model = llmModel.ifBlank { LlmConfig.DEFAULT_MODEL },
+        baseUrl = llmBaseUrl.ifBlank { LlmConfig.DEFAULT_BASE_URL },
+    )
+
     private companion object {
         const val FILE = "hz_teacher"
         const val KEY_REMINDER = "reminder"
@@ -72,5 +95,9 @@ class SettingsStore(context: Context) {
         const val KEY_HOME = "home_address"
         const val KEY_LAT = "home_lat"
         const val KEY_LNG = "home_lng"
+        const val KEY_LLM = "llm_enabled"
+        const val KEY_LLM_KEY = "llm_api_key"
+        const val KEY_LLM_MODEL = "llm_model"
+        const val KEY_LLM_URL = "llm_base_url"
     }
 }

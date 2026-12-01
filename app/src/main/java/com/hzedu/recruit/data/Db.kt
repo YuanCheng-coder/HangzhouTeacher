@@ -41,6 +41,7 @@ data class NoticeEntity(
     val exam: String? = null,
     val recruitChannel: String = RecruitChannel.UNKNOWN.name,
     val summarized: Boolean = false,
+    val briefByLlm: Boolean = false,
 )
 
 @Dao
@@ -63,13 +64,19 @@ interface NoticeDao {
     suspend fun update(entity: NoticeEntity)
 }
 
-@Database(entities = [NoticeEntity::class], version = 2, exportSchema = false)
+@Database(entities = [NoticeEntity::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun notices(): NoticeDao
 
     companion object {
         @Volatile
         private var instance: AppDatabase? = null
+
+        private val migration2to3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notices ADD COLUMN briefByLlm INTEGER NOT NULL DEFAULT 0")
+            }
+        }
 
         private val migration1to2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -86,7 +93,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "hz-teacher.db",
-                ).addMigrations(migration1to2).build().also { instance = it }
+                ).addMigrations(migration1to2, migration2to3).build().also { instance = it }
             }
         }
     }
@@ -109,4 +116,5 @@ fun NoticeEntity.toNotice(): Notice = Notice(
     exam = exam,
     recruitChannel = runCatching { RecruitChannel.valueOf(recruitChannel) }.getOrDefault(RecruitChannel.UNKNOWN),
     summarized = summarized,
+    briefByLlm = briefByLlm,
 )

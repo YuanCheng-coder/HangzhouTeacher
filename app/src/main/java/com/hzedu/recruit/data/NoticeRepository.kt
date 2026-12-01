@@ -51,12 +51,14 @@ class NoticeRepository(context: Context) {
     suspend fun sync(): SyncReport = withContext(Dispatchers.IO) {
         val fresh = fetchAll()
         val year = LocalDate.now().year.toString()
+        val llmOn = settings.llmConfig().enabled
         val pending = dao.all().map { it.toNotice() }.filter { notice ->
-            !notice.summarized && notice.publishedOn?.startsWith(year) == true
+            val recent = notice.publishedOn?.startsWith(year) == true
+            recent && (!notice.summarized || (llmOn && !notice.briefByLlm))
         }
         val pool = (fresh.notices + pending).distinctBy { it.url }
         val enriched = enrich(pool)
-        val merged = dedupe(enriched)
+        val merged = dedupe(enriched.notices)
         val now = System.currentTimeMillis()
         for (notice in merged) {
             val previous = dao.find(notice.url)
@@ -76,6 +78,7 @@ class NoticeRepository(context: Context) {
                     exam = if (freshSummary) notice.exam else notice.exam ?: stored.exam,
                     recruitChannel = if (freshSummary) notice.recruitChannel.name else stored.recruitChannel,
                     summarized = freshSummary || stored.summarized,
+                    briefByLlm = if (freshSummary) notice.briefByLlm else stored.briefByLlm,
                     employment = when {
                         notice.employment != Employment.OTHER -> notice.employment.name
                         else -> stored.employment
@@ -85,7 +88,8 @@ class NoticeRepository(context: Context) {
             )
         }
         settings.lastSyncAt = now
-        SyncReport(load(), fresh.errors, now)
+        val errors = enriched.llmError?.let { fresh.errors + it } ?: fresh.errors
+        SyncReport(load(), errors, now)
     }
 
     private suspend fun fetchAll(): SourceBatch = coroutineScope {
@@ -148,28 +152,34 @@ class NoticeRepository(context: Context) {
         }
     }
 
-    private suspend fun enrich(notices: List<Notice>): List<Notice> {
+    private suspend fun enrich(notices: List<Notice>): Enrichment {
         val year = LocalDate.now().year.toString()
-        val done = dao.all().filter { it.summarized }.map { it.url }.toSet()
+        val llm = settings.llmConfig()
+        val rows = dao.all().associateBy { it.url }
         val targets = notices
             .filter { notice ->
-                notice.url !in done && (
-                    notice.publishedOn?.startsWith(year) == true ||
-                        notice.title.contains("…") ||
-                        notice.title.contains("...")
-                    )
+                val row = rows[notice.url]
+                val recent = notice.publishedOn?.startsWith(year) == true ||
+                    notice.title.contains("…") ||
+                    notice.title.contains("...")
+                if (!recent) return@filter false
+                val needBody = row?.summarized != true
+                val needLlm = llm.enabled && row?.briefByLlm != true
+                needBody || needLlm
             }
             .sortedByDescending { it.publishedOn.orEmpty() }
-            .take(30)
+            .take(if (llm.enabled) 12 else 30)
             .map { it.url }
             .toSet()
-        if (targets.isEmpty()) return notices
-        return notices.map { notice ->
-            if (notice.url !in targets) notice else enrichOne(notice)
+        if (targets.isEmpty()) return Enrichment(notices, null)
+        val session = LlmSession(llm)
+        val updated = notices.map { notice ->
+            if (notice.url !in targets) notice else enrichOne(notice, session)
         }
+        return Enrichment(updated, session.message)
     }
 
-    private fun enrichOne(notice: Notice): Notice {
+    private fun enrichOne(notice: Notice, session: LlmSession): Notice {
         return try {
             val html = RecruitHttp.get(notice.url, null)
             val plain = ListParser.plainText(html)
@@ -191,7 +201,9 @@ class NoticeRepository(context: Context) {
                 else -> NoticeRules.refineEmployment(notice.employment, plain)
             }
             val stage = if (again != null && again.relevant) again.stage else notice.stage
-            val brief = NoticeRules.brief("$title $plain")
+            val model = session.summarize(title, plain)
+            val rules = NoticeRules.brief("$title $plain")
+            val brief = model ?: rules
             notice.copy(
                 title = title,
                 employment = employment,
@@ -203,6 +215,7 @@ class NoticeRepository(context: Context) {
                 exam = brief.exam,
                 recruitChannel = brief.recruitChannel,
                 summarized = true,
+                briefByLlm = model != null,
             )
         } catch (error: Exception) {
             Log.e("HzRecruit", "brief ${notice.url}", error)
@@ -239,6 +252,8 @@ class NoticeRepository(context: Context) {
         return raw?.take(48) ?: error.javaClass.simpleName
     }
 }
+
+private data class Enrichment(val notices: List<Notice>, val llmError: String?)
 
 private fun dedupe(notices: List<Notice>): List<Notice> {
     val best = LinkedHashMap<String, Notice>()
@@ -284,4 +299,5 @@ private fun Notice.toEntity(firstSeenAt: Long, updatedAt: Long) = NoticeEntity(
     exam = exam,
     recruitChannel = recruitChannel.name,
     summarized = summarized,
+    briefByLlm = briefByLlm,
 )
