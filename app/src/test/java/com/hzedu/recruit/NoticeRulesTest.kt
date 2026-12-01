@@ -37,6 +37,17 @@ class NoticeRulesTest {
     }
 
     @Test
+    fun truncatedBinjiangAssessmentTitleStaysRelevant() {
+        val result = NoticeRules.classify(
+            "杭州高新区（滨江）教育局所属事业单位2026年8月直接考核招...",
+            SourceMode.MIXED,
+        )
+        assertTrue(result.relevant)
+        assertEquals(Employment.ESTABLISHMENT, result.employment)
+        assertEquals(Stage.OPENING, result.stage)
+    }
+
+    @Test
     fun canteenAndQualificationPostsAreDropped() {
         assertFalse(NoticeRules.classify("杭州市西子湖小学诚聘食堂帮工（非事业）", SourceMode.MIXED).relevant)
         assertFalse(NoticeRules.classify("2026年下半年桐庐县初级中学教师资格认定工作通告", SourceMode.MIXED).relevant)

@@ -26,7 +26,7 @@ data class NoticeBrief(
  * 正文只在标题写明「未注明」时再用来确认用人性质。
  */
 object NoticeRules {
-    private val contractWords = listOf("编外", "非事业", "非编", "劳动合同", "合同制", "代课", "顶岗")
+    private val contractWords = listOf("编外", "非事业", "非编", "劳动合同", "合同制", "聘用制", "代课", "顶岗")
     private val establishmentWords = listOf("事业编制", "事业教师", "纳入事业编制", "列入事业编制")
     private val teacherWords = listOf("教师", "教职工", "幼师", "幼教", "教学科研", "教研员", "教研人员", "代课", "顶岗")
     private val orgWords = listOf("教育局", "教育系统", "中小学", "幼儿园", "中学", "小学", "职高", "中职", "技师学院", "学校")
@@ -130,6 +130,7 @@ object NoticeRules {
         if ("教师资格" in title && "招聘" !in title && "再审" !in title) return false
         if ("职称" in title && "招聘" !in title && "诚聘" !in title) return false
         if (sideJobs.any { it in title } && "教师" !in title) return false
+        if ("直接考核" in title && ("教育局" in title || "事业单位" in title || "教师" in title)) return true
         val teacher = teacherWords.any { it in title }
         val hire = hireWords.any { it in title }
         val org = orgWords.any { it in title }
@@ -152,13 +153,14 @@ object NoticeRules {
         if (contractWords.any { it in title }) return Employment.CONTRACT
         if (establishmentWords.any { it in title }) return Employment.ESTABLISHMENT
         if (("事业单位" in title || "公办" in title) && "招聘" in title) return Employment.ESTABLISHMENT
+        if ("直接考核" in title && ("事业单位" in title || "事业编制" in title)) return Employment.ESTABLISHMENT
         return Employment.OTHER
     }
 
     private fun stage(title: String): Stage {
         if (listOf("拟聘", "拟录", "公示").any { it in title } && "招聘公告" !in title) return Stage.PUBLICITY
         if (progressWords.any { it in title }) return Stage.PROGRESS
-        if (listOf("招聘", "诚聘", "人才引进", "代课", "顶岗").any { it in title }) return Stage.OPENING
+        if (listOf("招聘", "诚聘", "人才引进", "代课", "顶岗", "直接考核").any { it in title }) return Stage.OPENING
         return Stage.OTHER
     }
 

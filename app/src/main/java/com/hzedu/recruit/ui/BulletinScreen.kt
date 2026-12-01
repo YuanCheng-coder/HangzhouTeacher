@@ -29,11 +29,14 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import android.net.Uri
 import com.hzedu.recruit.data.SourceCatalog
 import com.hzedu.recruit.model.Employment
 import com.hzedu.recruit.model.Notice
@@ -56,7 +59,8 @@ fun BulletinScreen(
 ) {
     val today = LocalDate.now()
     val shown = filteredNotices(state, today)
-    val districts = SourceCatalog.sources.map { it.district }.distinct()
+    val districts = SourceCatalog.districts
+    val context = LocalContext.current
     val pullRefreshState = rememberPullRefreshState(refreshing = state.refreshing, onRefresh = onRefresh)
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -110,7 +114,25 @@ fun BulletinScreen(
                     Text("${shown.size} 条", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
                 }
                 if (shown.isEmpty()) {
-                    item { Text("这个条件下还没有公告。", modifier = Modifier.padding(vertical = 24.dp)) }
+                    item {
+                        val portal = state.district?.let { SourceCatalog.portalFor(it) }
+                        Column(Modifier.padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                if (portal != null) "这个区的岗位主要发在报名系统里，公告栏目还没同步到。"
+                                else "这个条件下还没有公告。",
+                            )
+                            if (portal != null) {
+                                Text(
+                                    "去报名 · ${portal.name}",
+                                    color = RadarRed,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clickable {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portal.url)))
+                                    },
+                                )
+                            }
+                        }
+                    }
                 } else {
                     items(shown, key = { it.url }) { notice ->
                         RadarNoticeCard(notice, today, state.commutes[notice.url]) { onOpenNotice(notice) }

@@ -34,7 +34,7 @@ object ListParser {
                 attributeTitle.length >= textTitle.length && attributeTitle.isNotBlank() -> attributeTitle
                 textTitle.isNotBlank() -> textTitle
                 else -> continue
-            }.let(::stripTrailingDate)
+            }.removePrefix("·").trim().let(::stripTrailingDate)
             if (title.length < 8 || title in navTitles) continue
             val published = datePattern.find(block)?.let { normalizeDate(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }
             if (url !in posts) posts[url] = RawPost(title, url, published)

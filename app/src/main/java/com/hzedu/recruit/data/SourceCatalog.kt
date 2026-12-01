@@ -24,9 +24,25 @@ data class SignupPortal(
 
 /**
  * 参数来自各政府站栏目页公开的 jpaas 列表接口。
- * 余杭、临平、滨江、富阳、建德的岗位经常只发在报名系统里，见 [portals]。
+ * 余杭、临平、富阳、建德的岗位经常只发在报名系统里，见 [portals]。
  */
 object SourceCatalog {
+    val districts = listOf(
+        "市本级",
+        "上城区",
+        "拱墅区",
+        "西湖区",
+        "滨江区",
+        "萧山区",
+        "余杭区",
+        "临平区",
+        "钱塘区",
+        "富阳区",
+        "临安区",
+        "桐庐县",
+        "淳安县",
+        "建德市",
+    )
     val sources: List<OfficialSource> = listOf(
         OfficialSource(
             id = "city-edu",
@@ -90,6 +106,19 @@ object SourceCatalog {
             tplSetId = "wBnYzsSjnCAXcEg2xsahR",
             pageId = "1228967836",
             tagId = "右侧列表",
+            mode = SourceMode.MIXED,
+            pages = 2,
+        ),
+        OfficialSource(
+            id = "binjiang",
+            name = "滨江区·教育公告",
+            district = "滨江区",
+            base = "https://www.hhtz.gov.cn",
+            columnUrl = "https://www.hhtz.gov.cn/col/col1229886995/index.html",
+            webId = "2945",
+            tplSetId = "quSyqDUrFfjv1nGRQhEEH",
+            pageId = "1229886995",
+            tagId = "阳光政务_分页列表",
             mode = SourceMode.MIXED,
             pages = 2,
         ),

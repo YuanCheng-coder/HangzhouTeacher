@@ -70,7 +70,7 @@ fun MineScreen(
     var subjects by remember { mutableStateOf(store.subjects) }
     var showAddress by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val districtOptions = SourceCatalog.sources.map { it.district }.distinct()
+    val districtOptions = SourceCatalog.districts
 
     if (showAddress) {
         AddressDialog(
