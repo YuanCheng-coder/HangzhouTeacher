@@ -33,6 +33,7 @@ data class NoticeEntity(
     val employment: String,
     val stage: String,
     val headcount: Int?,
+    val salaryMonthly: Int? = null,
     val signupText: String?,
     val excerpt: String?,
     val firstSeenAt: Long,
@@ -64,13 +65,19 @@ interface NoticeDao {
     suspend fun update(entity: NoticeEntity)
 }
 
-@Database(entities = [NoticeEntity::class], version = 3, exportSchema = false)
+@Database(entities = [NoticeEntity::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun notices(): NoticeDao
 
     companion object {
         @Volatile
         private var instance: AppDatabase? = null
+
+        private val migration3to4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notices ADD COLUMN salaryMonthly INTEGER")
+            }
+        }
 
         private val migration2to3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -93,7 +100,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "hz-teacher.db",
-                ).addMigrations(migration1to2, migration2to3).build().also { instance = it }
+                ).addMigrations(migration1to2, migration2to3, migration3to4).build().also { instance = it }
             }
         }
     }
@@ -109,6 +116,7 @@ fun NoticeEntity.toNotice(): Notice = Notice(
     employment = Employment.valueOf(employment),
     stage = Stage.valueOf(stage),
     headcount = headcount,
+    salaryMonthly = salaryMonthly,
     signupText = signupText,
     excerpt = excerpt,
     firstSeenAt = firstSeenAt,

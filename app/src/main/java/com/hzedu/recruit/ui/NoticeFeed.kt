@@ -1,5 +1,7 @@
 package com.hzedu.recruit.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +30,7 @@ import com.hzedu.recruit.data.Commute
 import com.hzedu.recruit.data.NoticeOrder
 import com.hzedu.recruit.data.NoticeRules
 import com.hzedu.recruit.data.SearchSuggest
+import com.hzedu.recruit.data.SourceCatalog
 import com.hzedu.recruit.data.SettingsStore
 import com.hzedu.recruit.model.Employment
 import com.hzedu.recruit.model.Notice
@@ -62,6 +68,20 @@ fun shownNotices(state: UiState, today: LocalDate): List<Notice> {
         filteredNotices(state, today),
         byDistance = state.sortByDistance && state.homeAddress.isNotBlank(),
         kilometers = state.commutes.mapValues { it.value.kilometers },
+        subjects = state.followedSubjects,
+        districts = state.followedDistricts,
+        today = today,
+    )
+}
+
+fun rankedNotices(notices: List<Notice>, state: UiState, today: LocalDate): List<Notice> {
+    return NoticeOrder.arrange(
+        notices,
+        byDistance = false,
+        kilometers = state.commutes.mapValues { it.value.kilometers },
+        subjects = state.followedSubjects,
+        districts = state.followedDistricts,
+        today = today,
     )
 }
 
@@ -73,6 +93,8 @@ fun RadarNoticeCard(
     onClick: () -> Unit,
 ) {
     val status = signupPhrase(notice, today)
+    val context = LocalContext.current
+    var copied by remember(notice.url) { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -105,6 +127,20 @@ fun RadarNoticeCard(
                 )
             }
             Spacer(Modifier.weight(1f))
+            Text(
+                if (copied) "已复制" else "复制",
+                color = RadarRed,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable {
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard.setPrimaryClip(ClipData.newPlainText("招聘公告", shareText(notice)))
+                        copied = true
+                    }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
             Text(formatMonthDay(notice.publishedOn), color = Muted, fontSize = 12.sp)
         }
         Text(
@@ -138,6 +174,7 @@ private fun cardMeta(notice: Notice, status: SignupPhrase, commute: Commute?): S
     return buildList {
         add(status.text)
         notice.headcount?.let { add("${it}人") }
+        notice.salaryMonthly?.let { add("${it}元/月") }
         notice.exam?.let { add(it) }
         commute?.let { add(it.label()) }
     }.joinToString("  ·  ")
@@ -150,6 +187,16 @@ private fun fitsCurrentPrefs(notice: Notice): Boolean {
     val context = LocalContext.current
     val store = remember { SettingsStore(context) }
     return NoticeRules.fitsPreferences(notice, store.districts, store.subjects)
+}
+
+fun shareText(notice: Notice): String = buildString {
+    append(notice.title)
+    append('\n')
+    append(notice.url)
+    SourceCatalog.portalFor(notice.district)?.let { portal ->
+        append("\n报名 ")
+        append(portal.url)
+    }
 }
 
 fun signupPhrase(notice: Notice, today: LocalDate): SignupPhrase {

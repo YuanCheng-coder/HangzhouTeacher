@@ -139,12 +139,12 @@ fun FeedScreen(
                     }
                     item {
                         Text(
-                            "最新公告",
+                            "优先匹配",
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(start = 4.dp, top = 6.dp),
                         )
                     }
-                    items(thisYear, key = { it.url }) { notice ->
+                    items(rankedNotices(thisYear, state, today), key = { it.url }) { notice ->
                         RadarNoticeCard(notice, today, state.commutes[notice.url]) { onOpenNotice(notice) }
                     }
                     item {

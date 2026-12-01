@@ -25,12 +25,35 @@ object NoticeOrder {
             .then(dateComparator())
 
     /**
-     * 公告列表默认保持原来的日期顺序。
-     * 只有打开按距离时才重排。
+     * 默认按匹配分从高到低：关注学科、关注区县、距离近、月薪高、人数多、还在报名。
+     * 打开按距离时，只按公里数排。
      */
-    fun arrange(notices: List<Notice>, byDistance: Boolean, kilometers: Map<String, Double>): List<Notice> {
-        if (!byDistance) return notices
-        return notices.sortedWith(distanceComparator(kilometers))
+    fun arrange(
+        notices: List<Notice>,
+        byDistance: Boolean,
+        kilometers: Map<String, Double>,
+        subjects: Set<String> = emptySet(),
+        districts: Set<String> = emptySet(),
+        today: LocalDate = LocalDate.now(),
+    ): List<Notice> {
+        if (byDistance) return notices.sortedWith(distanceComparator(kilometers))
+        val prefs = MatchPrefs(subjects, districts, kilometers)
+        return notices.sortedWith(
+            compareByDescending<Notice> { matchScore(it, prefs, today) }.then(dateComparator()),
+        )
+    }
+
+    fun matchScore(notice: Notice, prefs: MatchPrefs, today: LocalDate): Int {
+        var score = 0
+        if (prefs.subjects.any { it.isNotBlank() && it in notice.title }) score += 50
+        if (notice.district in prefs.districts) score += 20
+        prefs.kilometers[notice.url]?.let { km ->
+            score += (40 - km).coerceIn(0.0, 40.0).toInt()
+        }
+        notice.salaryMonthly?.let { yuan -> score += (yuan / 1000).coerceAtMost(30) }
+        notice.headcount?.let { people -> score += people.coerceAtMost(50) / 2 }
+        if (NoticeRules.isSigning(notice, today)) score += 15
+        return score
     }
 
     /**
@@ -71,6 +94,12 @@ object NoticeOrder {
         val byUrl = notices.associateBy { it.url }
         return urls.distinct().mapNotNull { byUrl[it] }
     }
+
+    data class MatchPrefs(
+        val subjects: Set<String> = emptySet(),
+        val districts: Set<String> = emptySet(),
+        val kilometers: Map<String, Double> = emptyMap(),
+    )
 
     private fun deadlineOrFar(notice: Notice): LocalDate =
         NoticeRules.deadline(notice.signupText) ?: LocalDate.MAX

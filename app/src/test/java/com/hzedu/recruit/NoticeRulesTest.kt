@@ -111,6 +111,13 @@ class NoticeRulesTest {
     }
 
     @Test
+    fun salaryReadsMonthlyPayAndConvertsAnnualPay() {
+        assertEquals(12000, NoticeRules.salaryMonthly("月薪8000-12000元"))
+        assertEquals(12500, NoticeRules.salaryMonthly("年薪15万"))
+        assertEquals(null, NoticeRules.salaryMonthly("报名费50元"))
+    }
+
+    @Test
     fun ratioWordingIsNotAHeadcount() {
         assertNull(NoticeRules.headcount("招聘计划3倍的岗位不开考"))
         assertEquals(1, NoticeRules.headcount("诚聘小学英语教师1名（非事业）"))

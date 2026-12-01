@@ -79,6 +79,11 @@ class NoticeRepository(context: Context) {
                     recruitChannel = if (freshSummary) notice.recruitChannel.name else stored.recruitChannel,
                     summarized = freshSummary || stored.summarized,
                     briefByLlm = if (freshSummary) notice.briefByLlm else stored.briefByLlm,
+                    salaryMonthly = when {
+                        freshSummary -> notice.salaryMonthly ?: stored.salaryMonthly
+                        stored.salaryMonthly != null -> stored.salaryMonthly
+                        else -> notice.salaryMonthly
+                    },
                     employment = when {
                         notice.employment != Employment.OTHER -> notice.employment.name
                         else -> stored.employment
@@ -216,6 +221,7 @@ class NoticeRepository(context: Context) {
                 recruitChannel = brief.recruitChannel,
                 summarized = true,
                 briefByLlm = model != null,
+                salaryMonthly = NoticeRules.salaryMonthly("$title $plain") ?: notice.salaryMonthly,
             )
         } catch (error: Exception) {
             Log.e("HzRecruit", "brief ${notice.url}", error)
@@ -300,4 +306,5 @@ private fun Notice.toEntity(firstSeenAt: Long, updatedAt: Long) = NoticeEntity(
     recruitChannel = recruitChannel.name,
     summarized = summarized,
     briefByLlm = briefByLlm,
+    salaryMonthly = salaryMonthly,
 )

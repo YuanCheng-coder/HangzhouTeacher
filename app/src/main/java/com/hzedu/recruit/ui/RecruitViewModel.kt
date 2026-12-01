@@ -39,6 +39,8 @@ data class UiState(
     val commutes: Map<String, Commute> = emptyMap(),
     val favoriteUrls: List<String> = emptyList(),
     val sortByDistance: Boolean = false,
+    val followedSubjects: Set<String> = emptySet(),
+    val followedDistricts: Set<String> = emptySet(),
 )
 
 class RecruitViewModel(app: Application) : AndroidViewModel(app) {
@@ -53,6 +55,8 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
             reminderEnabled = settings.reminderEnabled,
             homeAddress = settings.homeAddress,
             favoriteUrls = settings.favoriteUrls,
+            followedSubjects = settings.subjects,
+            followedDistricts = settings.districts,
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -138,6 +142,16 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
                 employment = if (enable) null else it.employment,
             )
         }
+    }
+
+    fun setFollowedSubjects(value: Set<String>) {
+        settings.subjects = value
+        _state.update { it.copy(followedSubjects = value) }
+    }
+
+    fun setFollowedDistricts(value: Set<String>) {
+        settings.districts = value
+        _state.update { it.copy(followedDistricts = value) }
     }
 
     fun toggleFavorite(url: String) {

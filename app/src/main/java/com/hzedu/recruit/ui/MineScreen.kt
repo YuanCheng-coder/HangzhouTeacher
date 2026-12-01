@@ -63,6 +63,8 @@ fun MineScreen(
     onReminderEnabled: (Boolean) -> Unit,
     onSaveAddress: (String) -> Unit,
     onOpenFavorites: () -> Unit,
+    onFollowedSubjects: (Set<String>) -> Unit,
+    onFollowedDistricts: (Set<String>) -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember { SettingsStore(context) }
@@ -243,25 +245,8 @@ fun MineScreen(
                 Text("修改", color = RadarRed)
             }
         }
-        Section(title = "提醒里关注的范围") {
-            Text("不选的话，通知不限，公告上也不标。对上的公告会标「适合」。", color = Muted, fontSize = 12.sp)
-            Text("区县", fontWeight = FontWeight.SemiBold)
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                districtOptions.forEach { district ->
-                    FilterChip(
-                        selected = district in districts,
-                        onClick = {
-                            districts = if (district in districts) districts - district else districts + district
-                            store.districts = districts
-                        },
-                        label = { Text(district) },
-                    )
-                }
-            }
-            Text("学科", fontWeight = FontWeight.SemiBold)
+        Section(title = "关注的学科") {
+            Text("选中后，刷新出来的公告会优先排这些学科。通知也只看这里。", color = Muted, fontSize = 12.sp)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -271,9 +256,26 @@ fun MineScreen(
                         selected = subject in subjects,
                         onClick = {
                             subjects = if (subject in subjects) subjects - subject else subjects + subject
-                            store.subjects = subjects
+                            onFollowedSubjects(subjects)
                         },
                         label = { Text(subject) },
+                    )
+                }
+            }
+            Text("区县", fontWeight = FontWeight.SemiBold)
+            Text("选中的区会一起提高排序，通知也只看这些区。", color = Muted, fontSize = 12.sp)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                districtOptions.forEach { district ->
+                    FilterChip(
+                        selected = district in districts,
+                        onClick = {
+                            districts = if (district in districts) districts - district else districts + district
+                            onFollowedDistricts(districts)
+                        },
+                        label = { Text(district) },
                     )
                 }
             }

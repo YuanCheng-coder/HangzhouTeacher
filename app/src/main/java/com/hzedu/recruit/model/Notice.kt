@@ -38,6 +38,7 @@ data class Notice(
     val employment: Employment,
     val stage: Stage,
     val headcount: Int?,
+    val salaryMonthly: Int? = null,
     val signupText: String?,
     val excerpt: String?,
     val firstSeenAt: Long,

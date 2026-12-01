@@ -70,6 +70,22 @@ object NoticeRules {
         return tableHeadcount(text)
     }
 
+    /** 月薪，单位元。年薪按 12 个月折成月薪。原文没写待遇时返回 null。 */
+    fun salaryMonthly(text: String): Int? {
+        Regex("年薪\\s*(\\d{1,3}(?:\\.\\d)?)\\s*万").find(text)?.groupValues?.get(1)?.toDoubleOrNull()?.let { wan ->
+            val monthly = (wan * 10000 / 12).toInt()
+            if (monthly in 2000..80000) return monthly
+        }
+        Regex("(\\d{4,6})\\s*[-~～到至]\\s*(\\d{4,6})\\s*元").find(text)?.let { match ->
+            val high = maxOf(match.groupValues[1].toInt(), match.groupValues[2].toInt())
+            if (high in 2000..80000) return high
+        }
+        Regex("(?:月薪|月工资|薪酬|待遇|工资)\\s*[:：]?\\s*(\\d{4,6})").find(text)?.groupValues?.get(1)?.toIntOrNull()?.let { value ->
+            if (value in 2000..80000) return value
+        }
+        return null
+    }
+
     fun brief(text: String): NoticeBrief {
         val parts = listOfNotNull(degree(text), certificate(text), experience(text), age(text))
         val joined = parts.joinToString("，")

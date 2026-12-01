@@ -69,12 +69,19 @@ class NoticeOrderTest {
     }
 
     @Test
-    fun arrangeKeepsTheCurrentOrderUntilDistanceSortIsOn() {
-        val far = notice("far", publishedOn = "2026-11-20")
-        val near = notice("near", publishedOn = "2026-10-01")
+    fun arrangeRanksSubjectAndNearCommuteAheadOfANewerFarPost() {
+        val far = notice("far", title = "诚聘语文教师", publishedOn = "2026-11-20")
+        val near = notice("near", title = "诚聘数学教师", publishedOn = "2026-10-01", headcount = 8, salary = 12000)
         val input = listOf(far, near)
         val kilometers = mapOf("near" to 1.0, "far" to 20.0)
-        assertEquals(listOf("far", "near"), NoticeOrder.arrange(input, byDistance = false, kilometers).map { it.url })
+        val ranked = NoticeOrder.arrange(
+            input,
+            byDistance = false,
+            kilometers = kilometers,
+            subjects = setOf("数学"),
+            today = today,
+        )
+        assertEquals(listOf("near", "far"), ranked.map { it.url })
         assertEquals(listOf("near", "far"), NoticeOrder.arrange(input, byDistance = true, kilometers).map { it.url })
     }
 
@@ -112,19 +119,23 @@ class NoticeOrderTest {
 
     private fun notice(
         url: String,
+        title: String = url,
         publishedOn: String? = "2026-11-20",
         stage: Stage = Stage.OPENING,
         signup: String? = null,
+        headcount: Int? = null,
+        salary: Int? = null,
     ) = Notice(
         url = url,
-        title = url,
+        title = title,
         publishedOn = publishedOn,
         sourceId = "x",
         sourceName = "来源",
         district = "西湖区",
         employment = Employment.ESTABLISHMENT,
         stage = stage,
-        headcount = null,
+        headcount = headcount,
+        salaryMonthly = salary,
         signupText = signup,
         excerpt = null,
         firstSeenAt = 0L,
