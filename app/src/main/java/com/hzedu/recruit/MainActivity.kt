@@ -201,6 +201,8 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
                     onOpenFavorites = { favoritesOpen = true },
                     onFollowedSubjects = viewModel::setFollowedSubjects,
                     onFollowedDistricts = viewModel::setFollowedDistricts,
+                    onReminderTime = viewModel::setReminderTime,
+                    onReminderEnabled = viewModel::setReminderEnabled,
                 )
             }
         }

@@ -1,7 +1,9 @@
 package com.hzedu.recruit.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -31,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,8 +49,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.hzedu.recruit.data.NoticeRules
+import com.hzedu.recruit.data.SettingsStore
 import com.hzedu.recruit.data.SourceCatalog
 import com.hzedu.recruit.ui.theme.Muted
 import com.hzedu.recruit.ui.theme.RadarRed
@@ -62,12 +67,20 @@ fun MineScreen(
     onOpenFavorites: () -> Unit,
     onFollowedSubjects: (Set<String>) -> Unit,
     onFollowedDistricts: (Set<String>) -> Unit,
+    onReminderTime: (Int, Int) -> Unit,
+    onReminderEnabled: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val store = remember { SettingsStore(context) }
     var districts by remember { mutableStateOf(state.followedDistricts) }
     var subjects by remember { mutableStateOf(state.followedSubjects) }
     var draft by remember { mutableStateOf(state.homeAddress) }
     var filling by remember { mutableStateOf(false) }
+    var onlyNew by remember { mutableStateOf(store.onlyWhenNew) }
+    var notificationsOn by remember { mutableStateOf(notificationsAllowed(context)) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notificationsOn = notificationsAllowed(context)
+    }
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { granted ->
@@ -127,6 +140,62 @@ fun MineScreen(
                     .fillMaxWidth()
                     .clickable(onClick = onOpenFavorites),
             )
+        }
+        Section(title = "每天提醒") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "%02d:%02d".format(state.reminderHour, state.reminderMinute),
+                    color = RadarRed,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clickable {
+                            showReminderTimePicker(
+                                context,
+                                state.reminderHour,
+                                state.reminderMinute,
+                            ) { hour, minute ->
+                                onReminderTime(hour, minute)
+                            }
+                        }
+                        .padding(vertical = 4.dp),
+                )
+                Switch(
+                    checked = state.reminderEnabled,
+                    onCheckedChange = { checked ->
+                        if (checked && Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        onReminderEnabled(checked)
+                    },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("只在有新公告时", fontSize = 14.sp)
+                Switch(
+                    checked = onlyNew,
+                    onCheckedChange = {
+                        onlyNew = it
+                        store.onlyWhenNew = it
+                    },
+                )
+            }
+            if (!notificationsOn) {
+                Text("通知没开", color = Muted, fontSize = 12.sp)
+            }
         }
         Section(title = "出发地址") {
             Row(
@@ -225,6 +294,17 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
         Text(title, fontWeight = FontWeight.Bold)
         content()
     }
+}
+
+private fun notificationsAllowed(context: Context): Boolean {
+    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+    if (Build.VERSION.SDK_INT >= 33) {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+    return true
 }
 
 
