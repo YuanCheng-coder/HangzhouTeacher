@@ -11,22 +11,41 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.hzedu.recruit.ui.BulletinScreen
 import com.hzedu.recruit.ui.DetailScreen
-import com.hzedu.recruit.ui.HomeScreen
+import com.hzedu.recruit.ui.FeedScreen
+import com.hzedu.recruit.ui.MineScreen
 import com.hzedu.recruit.ui.RecruitViewModel
-import com.hzedu.recruit.ui.SettingsScreen
+import com.hzedu.recruit.ui.SignupScreen
 import com.hzedu.recruit.ui.theme.HzTheme
+import com.hzedu.recruit.ui.theme.Muted
+import com.hzedu.recruit.ui.theme.RadarRed
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,10 +59,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class Tab(val label: String) { Feed("首页"), Bulletin("公告"), Signup("报名"), Mine("我的") }
+
 @Composable
 private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var screen by remember { mutableStateOf(Screen.Home) }
+    var tab by remember { mutableStateOf(Tab.Feed) }
     var selectedUrl by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     var canNotify by remember { mutableStateOf(notificationsAllowed(context)) }
@@ -55,50 +76,97 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
+    BackHandler(enabled = selectedUrl != null) { selectedUrl = null }
 
-    when (screen) {
-        Screen.Settings -> SettingsScreen(
-            reminderHour = state.reminderHour,
-            reminderMinute = state.reminderMinute,
-            reminderEnabled = state.reminderEnabled,
-            onReminderTime = viewModel::setReminderTime,
-            onReminderEnabled = viewModel::setReminderEnabled,
-            onBack = { screen = Screen.Home },
+    val notice = state.notices.find { it.url == selectedUrl }
+    if (notice != null) {
+        DetailScreen(
+            notice = notice,
+            commute = state.commutes[notice.url],
+            onBack = { selectedUrl = null },
         )
-        Screen.Detail -> {
-            val notice = state.notices.find { it.url == selectedUrl }
-            if (notice == null) {
-                LaunchedEffect(selectedUrl) { screen = Screen.Home }
-            } else {
-                DetailScreen(
-                    notice = notice,
-                    commute = state.commutes[notice.url],
-                    onBack = { screen = Screen.Home },
+        return
+    }
+    if (selectedUrl != null) {
+        LaunchedEffect(selectedUrl) { selectedUrl = null }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .navigationBarsPadding(),
+            ) {
+                Tab.entries.forEach { item ->
+                    val selected = tab == item
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { tab = item }
+                            .padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            item.label,
+                            color = if (selected) RadarRed else Muted,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
+            when (tab) {
+                Tab.Feed -> FeedScreen(
+                    state = state,
+                    onRefresh = viewModel::refresh,
+                    onOpenNotice = { selectedUrl = it.url },
+                    onOpenBulletin = { tab = Tab.Bulletin },
+                    onShowAll = {
+                        viewModel.showAll()
+                        tab = Tab.Bulletin
+                    },
+                    onShowEstablishment = {
+                        viewModel.focusEmployment(com.hzedu.recruit.model.Employment.ESTABLISHMENT)
+                        tab = Tab.Bulletin
+                    },
+                    onShowContract = {
+                        viewModel.focusEmployment(com.hzedu.recruit.model.Employment.CONTRACT)
+                        tab = Tab.Bulletin
+                    },
+                    onShowSigning = {
+                        viewModel.focusSigning()
+                        tab = Tab.Bulletin
+                    },
+                )
+                Tab.Bulletin -> BulletinScreen(
+                    state = state,
+                    onRefresh = viewModel::refresh,
+                    onOpenNotice = { selectedUrl = it.url },
+                    onEmployment = viewModel::setEmployment,
+                    onDistrict = viewModel::setDistrict,
+                    onQuery = viewModel::setQuery,
+                    onToggleYear = viewModel::toggleYear,
+                    onToggleSigning = viewModel::toggleSigning,
+                    onShowAll = viewModel::showAll,
+                )
+                Tab.Signup -> SignupScreen()
+                Tab.Mine -> MineScreen(
+                    state = state,
+                    notificationsEnabled = canNotify,
+                    onReminderTime = viewModel::setReminderTime,
+                    onReminderEnabled = viewModel::setReminderEnabled,
+                    onSaveAddress = viewModel::saveHomeAddress,
                 )
             }
         }
-        Screen.Home -> HomeScreen(
-            state = state,
-            notificationsEnabled = canNotify,
-            onRefresh = viewModel::refresh,
-            onOpenSettings = { screen = Screen.Settings },
-            onOpenNotice = { notice ->
-                selectedUrl = notice.url
-                screen = Screen.Detail
-            },
-            onEmployment = viewModel::setEmployment,
-            onDistrict = viewModel::setDistrict,
-            onQuery = viewModel::setQuery,
-            onToggleYear = viewModel::toggleYear,
-            onToggleSigning = viewModel::toggleSigning,
-            onReminderTime = viewModel::setReminderTime,
-            onSaveAddress = viewModel::saveHomeAddress,
-        )
     }
 }
-
-private enum class Screen { Home, Detail, Settings }
 
 private fun notificationsAllowed(context: Context): Boolean {
     if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false

@@ -174,4 +174,13 @@ object SourceCatalog {
     )
 
     fun indexOf(sourceId: String): Int = sources.indexOfFirst { it.id == sourceId }.let { if (it < 0) 99 else it }
+
+    fun portalFor(district: String): SignupPortal? {
+        val key = when (district) {
+            "市本级" -> "杭州"
+            else -> district.removeSuffix("区").removeSuffix("县").removeSuffix("市")
+        }
+        if (key.isBlank()) return null
+        return portals.firstOrNull { key in it.name }
+    }
 }

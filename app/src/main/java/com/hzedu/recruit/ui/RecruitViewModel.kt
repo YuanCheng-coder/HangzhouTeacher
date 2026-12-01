@@ -85,6 +85,18 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(employment = if (it.employment == value) null else value, signingOnly = false) }
     }
 
+    fun focusEmployment(value: Employment) {
+        _state.update { it.copy(employment = value, signingOnly = false) }
+    }
+
+    fun focusSigning() {
+        _state.update { it.copy(signingOnly = true, employment = null) }
+    }
+
+    fun showAll() {
+        _state.update { it.copy(employment = null, signingOnly = false) }
+    }
+
     fun setDistrict(value: String?) {
         _state.update { it.copy(district = if (it.district == value) null else value) }
     }

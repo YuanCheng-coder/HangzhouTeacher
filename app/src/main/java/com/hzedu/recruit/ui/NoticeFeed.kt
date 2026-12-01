@@ -1,0 +1,128 @@
+package com.hzedu.recruit.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hzedu.recruit.data.Commute
+import com.hzedu.recruit.data.NoticeRules
+import com.hzedu.recruit.model.Employment
+import com.hzedu.recruit.model.Notice
+import com.hzedu.recruit.model.Stage
+import com.hzedu.recruit.model.employmentLabel
+import com.hzedu.recruit.model.formatMonthDay
+import com.hzedu.recruit.ui.theme.Muted
+import com.hzedu.recruit.ui.theme.RadarRed
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+fun yearScoped(state: UiState, today: LocalDate): List<Notice> {
+    return state.notices.filter { notice ->
+        val inYear = !state.thisYearOnly || notice.publishedOn?.startsWith(today.year.toString()) == true
+        val inDistrict = state.district == null || notice.district == state.district
+        val query = state.query.trim()
+        val matchesQuery = query.isEmpty() || query in notice.title
+        inYear && inDistrict && matchesQuery
+    }
+}
+
+fun filteredNotices(state: UiState, today: LocalDate): List<Notice> {
+    return yearScoped(state, today).filter { notice ->
+        val kind = state.employment == null || notice.employment == state.employment
+        val signing = !state.signingOnly || NoticeRules.isSigning(notice, today)
+        kind && signing
+    }
+}
+
+@Composable
+fun RadarNoticeCard(
+    notice: Notice,
+    today: LocalDate,
+    commute: Commute?,
+    onClick: () -> Unit,
+) {
+    val status = signupPhrase(notice, today)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("[${notice.district}]", color = RadarRed, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "  [${employmentLabel(notice.employment)}]",
+                color = Muted,
+                fontSize = 13.sp,
+            )
+            if (notice.stage == Stage.PUBLICITY || notice.stage == Stage.PROGRESS) {
+                Text("  [${stageWord(notice)}]", color = Muted, fontSize = 13.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            Text(formatMonthDay(notice.publishedOn), color = Muted, fontSize = 12.sp)
+        }
+        Text(
+            notice.title,
+            modifier = Modifier.padding(top = 8.dp),
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp,
+            lineHeight = 22.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            cardMeta(notice, status, commute),
+            modifier = Modifier.padding(top = 8.dp),
+            color = if (status.hot) RadarRed else Muted,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        NoticeSummary(notice, compact = true)
+    }
+}
+
+private fun stageWord(notice: Notice): String = when (notice.stage) {
+    Stage.PUBLICITY -> "公示"
+    Stage.PROGRESS -> "进展"
+    else -> "公告"
+}
+
+private fun cardMeta(notice: Notice, status: SignupPhrase, commute: Commute?): String {
+    return buildList {
+        add(status.text)
+        notice.headcount?.let { add("${it}人") }
+        notice.exam?.let { add(it) }
+        commute?.let { add(it.label()) }
+    }.joinToString("  ·  ")
+}
+
+data class SignupPhrase(val text: String, val hot: Boolean)
+
+fun signupPhrase(notice: Notice, today: LocalDate): SignupPhrase {
+    val deadline = NoticeRules.deadline(notice.signupText)
+    if (NoticeRules.isSigning(notice, today) && deadline != null) {
+        val days = ChronoUnit.DAYS.between(today, deadline)
+        val text = if (days <= 0) "报名进行中 · 今日截止" else "报名进行中 · 剩${days}天"
+        return SignupPhrase(text, hot = true)
+    }
+    if (notice.stage == Stage.OPENING && deadline != null) return SignupPhrase("报名已结束", hot = false)
+    return SignupPhrase(stageWord(notice), hot = false)
+}
