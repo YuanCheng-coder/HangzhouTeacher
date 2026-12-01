@@ -1,6 +1,7 @@
 package com.hzedu.recruit.data
 
 import android.content.Context
+import com.hzedu.recruit.BuildConfig
 
 class SettingsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -60,11 +61,19 @@ class SettingsStore(context: Context) {
     }
 
     var llmEnabled: Boolean
-        get() = prefs.getBoolean(KEY_LLM, false)
+        get() = if (prefs.contains(KEY_LLM)) {
+            prefs.getBoolean(KEY_LLM, false)
+        } else {
+            BuildConfig.LLM_API_KEY.isNotBlank()
+        }
         set(value) = prefs.edit().putBoolean(KEY_LLM, value).apply()
 
     var llmApiKey: String
-        get() = prefs.getString(KEY_LLM_KEY, "").orEmpty()
+        get() = if (prefs.contains(KEY_LLM_KEY)) {
+            prefs.getString(KEY_LLM_KEY, "").orEmpty()
+        } else {
+            BuildConfig.LLM_API_KEY
+        }
         set(value) = prefs.edit().putString(KEY_LLM_KEY, value.trim()).apply()
 
     var llmModel: String
