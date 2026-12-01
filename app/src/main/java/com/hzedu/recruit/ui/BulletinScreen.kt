@@ -56,9 +56,11 @@ fun BulletinScreen(
     onToggleYear: () -> Unit,
     onToggleSigning: () -> Unit,
     onShowAll: () -> Unit,
+    onDistanceSort: () -> Unit,
 ) {
     val today = LocalDate.now()
-    val shown = filteredNotices(state, today)
+    val shown = shownNotices(state, today)
+    val byDistance = state.sortByDistance && state.homeAddress.isNotBlank()
     val districts = SourceCatalog.districts
     val context = LocalContext.current
     val pullRefreshState = rememberPullRefreshState(refreshing = state.refreshing, onRefresh = onRefresh)
@@ -92,6 +94,21 @@ fun BulletinScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { FilterChip(selected = state.thisYearOnly, onClick = onToggleYear, label = { Text("今年") }) }
+            item {
+                if (state.homeAddress.isBlank()) {
+                    FilterChip(
+                        selected = false,
+                        onClick = {},
+                        label = { Text("按距离先填出发地址") },
+                    )
+                } else {
+                    FilterChip(
+                        selected = state.sortByDistance,
+                        onClick = onDistanceSort,
+                        label = { Text("按距离") },
+                    )
+                }
+            }
             item { FilterChip(selected = state.district == null, onClick = { onDistrict(null) }, label = { Text("全市") }) }
             items(districts) { district ->
                 FilterChip(
@@ -107,7 +124,12 @@ fun BulletinScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
-                    Text("${shown.size} 条", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
+                    Text(
+                        if (byDistance) "${shown.size} 条 · 近的在前" else "${shown.size} 条",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
                 }
                 if (shown.isEmpty()) {
                     item {

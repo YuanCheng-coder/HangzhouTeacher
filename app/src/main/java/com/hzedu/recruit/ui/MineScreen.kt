@@ -62,6 +62,7 @@ fun MineScreen(
     onReminderTime: (Int, Int) -> Unit,
     onReminderEnabled: (Boolean) -> Unit,
     onSaveAddress: (String) -> Unit,
+    onOpenFavorites: () -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember { SettingsStore(context) }
@@ -97,6 +98,28 @@ fun MineScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("我的", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+        val favoriteCount = state.notices.count { it.url in state.favoriteUrls }
+        Section(title = "收藏") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenFavorites),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (favoriteCount == 0) "还没有收藏" else "$favoriteCount 条公告",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        if (favoriteCount == 0) "在公告详情里点收藏" else "最近收藏的在前",
+                        color = Muted,
+                        fontSize = 12.sp,
+                    )
+                }
+                Text("打开", color = RadarRed)
+            }
+        }
         if (!notificationsEnabled) {
             Text(
                 "通知没开，每天的提醒不会弹出。",

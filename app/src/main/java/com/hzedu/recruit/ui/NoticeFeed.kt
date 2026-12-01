@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hzedu.recruit.data.Commute
+import com.hzedu.recruit.data.NoticeOrder
 import com.hzedu.recruit.data.NoticeRules
 import com.hzedu.recruit.data.SearchSuggest
 import com.hzedu.recruit.model.Employment
@@ -50,6 +51,14 @@ fun filteredNotices(state: UiState, today: LocalDate): List<Notice> {
         val signing = !state.signingOnly || NoticeRules.isSigning(notice, today)
         kind && signing
     }
+}
+
+fun shownNotices(state: UiState, today: LocalDate): List<Notice> {
+    return NoticeOrder.arrange(
+        filteredNotices(state, today),
+        byDistance = state.sortByDistance && state.homeAddress.isNotBlank(),
+        kilometers = state.commutes.mapValues { it.value.kilometers },
+    )
 }
 
 @Composable

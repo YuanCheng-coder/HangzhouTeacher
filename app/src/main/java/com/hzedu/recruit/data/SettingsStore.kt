@@ -102,6 +102,18 @@ class SettingsStore(context: Context) {
         prefs.edit().remove(KEY_SEARCH).apply()
     }
 
+    var favoriteUrls: List<String>
+        get() = prefs.getString(KEY_FAVORITES, "").orEmpty()
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .toList()
+        set(value) {
+            val clean = value.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            prefs.edit().putString(KEY_FAVORITES, clean.joinToString("\n")).apply()
+        }
+
     fun llmConfig(): LlmConfig = LlmConfig(
         enabled = llmEnabled && llmApiKey.isNotBlank(),
         apiKey = llmApiKey,
@@ -127,5 +139,6 @@ class SettingsStore(context: Context) {
         const val KEY_LLM_MODEL = "llm_model"
         const val KEY_LLM_URL = "llm_base_url"
         const val KEY_SEARCH = "search_history"
+        const val KEY_FAVORITES = "favorite_urls"
     }
 }

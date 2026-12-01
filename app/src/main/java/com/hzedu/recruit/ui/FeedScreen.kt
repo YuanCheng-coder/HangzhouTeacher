@@ -28,8 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hzedu.recruit.data.NoticeOrder
 import com.hzedu.recruit.data.NoticeRules
 import com.hzedu.recruit.model.Employment
 import com.hzedu.recruit.model.Notice
@@ -50,6 +52,7 @@ fun FeedScreen(
     onShowEstablishment: () -> Unit,
     onShowContract: () -> Unit,
     onShowSigning: () -> Unit,
+    onOpenWeek: () -> Unit,
 ) {
     val today = LocalDate.now()
     val thisYear = state.notices.filter { it.publishedOn?.startsWith(today.year.toString()) == true }
@@ -99,6 +102,12 @@ fun FeedScreen(
                             StatTile("全部", thisYear.size, Modifier.weight(1f), onShowAll)
                         }
                     }
+                    item {
+                        val kilometers = state.commutes.mapValues { it.value.kilometers }
+                        val week = NoticeOrder.thisWeekToApply(state.notices, today, kilometers)
+                        val lead = week.firstOrNull()?.let { state.commutes[it.url]?.label() }
+                        WeekEntry(week, lead, onOpenWeek)
+                    }
                     if (state.errors.isNotEmpty()) {
                         item {
                             Text(
@@ -136,6 +145,36 @@ fun FeedScreen(
                 contentColor = RadarRed,
             )
         }
+    }
+}
+
+@Composable
+private fun WeekEntry(week: List<Notice>, commuteLabel: String?, onClick: () -> Unit) {
+    val detail = when {
+        week.isEmpty() -> "近7天没有要报的"
+        commuteLabel != null -> "7天内截止 · ${week.size} 条 · $commuteLabel"
+        else -> "7天内截止 · ${week.size} 条"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("这周要报", fontWeight = FontWeight.Bold)
+            Text(
+                detail,
+                color = if (week.isEmpty()) Muted else RadarRed,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text("查看", color = RadarRed, fontWeight = FontWeight.SemiBold)
     }
 }
 

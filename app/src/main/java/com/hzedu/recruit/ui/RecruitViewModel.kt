@@ -36,6 +36,8 @@ data class UiState(
     val locating: Boolean = false,
     val addressError: String? = null,
     val commutes: Map<String, Commute> = emptyMap(),
+    val favoriteUrls: List<String> = emptyList(),
+    val sortByDistance: Boolean = false,
 )
 
 class RecruitViewModel(app: Application) : AndroidViewModel(app) {
@@ -49,6 +51,7 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
             reminderMinute = settings.minute,
             reminderEnabled = settings.reminderEnabled,
             homeAddress = settings.homeAddress,
+            favoriteUrls = settings.favoriteUrls,
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -113,6 +116,20 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(signingOnly = !it.signingOnly, employment = if (!it.signingOnly) null else it.employment) }
     }
 
+    fun toggleFavorite(url: String) {
+        val current = _state.value.favoriteUrls
+        val next = if (url in current) current.filterNot { it == url } else listOf(url) + current
+        settings.favoriteUrls = next
+        _state.update { it.copy(favoriteUrls = next) }
+    }
+
+    fun toggleDistanceSort() {
+        _state.update { state ->
+            if (state.homeAddress.isBlank()) state.copy(sortByDistance = false)
+            else state.copy(sortByDistance = !state.sortByDistance)
+        }
+    }
+
     fun setReminderTime(hour: Int, minute: Int) {
         settings.hour = hour
         settings.minute = minute
@@ -137,7 +154,13 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
             if (text.isEmpty()) {
                 settings.clearHome()
                 _state.update {
-                    it.copy(homeAddress = "", commutes = emptyMap(), locating = false, addressError = null)
+                    it.copy(
+                        homeAddress = "",
+                        commutes = emptyMap(),
+                        locating = false,
+                        addressError = null,
+                        sortByDistance = false,
+                    )
                 }
                 return@launch
             }
