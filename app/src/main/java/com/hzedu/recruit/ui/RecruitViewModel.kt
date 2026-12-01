@@ -1,6 +1,7 @@
 package com.hzedu.recruit.ui
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hzedu.recruit.data.Commute
@@ -10,13 +11,21 @@ import com.hzedu.recruit.data.SettingsStore
 import com.hzedu.recruit.model.Employment
 import com.hzedu.recruit.model.Notice
 import com.hzedu.recruit.remind.ReminderScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicInteger
 
 data class UiState(
     val loading: Boolean = true,
@@ -47,6 +56,11 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = NoticeRepository(app)
     private val settings = SettingsStore(app)
     private val locator = CommuteLocator(app)
+    private val summaryGeneration = AtomicInteger(0)
+    private val summaryExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "hz-summary").apply { isDaemon = true }
+    }
+    private var refreshJob: Job? = null
 
     private val _state = MutableStateFlow(
         UiState(
@@ -73,19 +87,76 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() {
-        viewModelScope.launch {
+        stopSummaries()
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             _state.update { it.copy(refreshing = true, loading = it.notices.isEmpty()) }
-            val report = repository.sync()
-            _state.update {
-                it.copy(
-                    loading = false,
-                    refreshing = false,
-                    notices = report.notices,
-                    errors = report.errors,
-                    syncedAt = report.syncedAt,
-                )
+            try {
+                val report = repository.sync()
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        refreshing = false,
+                        notices = report.notices,
+                        errors = report.errors,
+                        syncedAt = report.syncedAt,
+                    )
+                }
+                remeasure(report.notices)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e("HzRecruit", "sync", error)
+                _state.update { it.copy(loading = false, refreshing = false) }
             }
-            remeasure(report.notices)
+            if (isActive && !summaryExecutor.isShutdown) startSummaries()
+        }
+    }
+
+    override fun onCleared() {
+        summaryGeneration.incrementAndGet()
+        summaryExecutor.shutdownNow()
+        super.onCleared()
+    }
+
+    private fun stopSummaries() {
+        summaryGeneration.incrementAndGet()
+    }
+
+    private fun startSummaries() {
+        val generation = summaryGeneration.incrementAndGet()
+        try {
+            summaryExecutor.execute {
+                if (generation != summaryGeneration.get()) return@execute
+                try {
+                    val llmError = runBlocking {
+                        repository.summarizePending(
+                            active = {
+                                generation == summaryGeneration.get() &&
+                                    !Thread.currentThread().isInterrupted
+                            },
+                        ) { notice ->
+                            _state.update { state ->
+                                state.copy(
+                                    notices = state.notices.map { current ->
+                                        if (current.url == notice.url) notice else current
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    if (generation != summaryGeneration.get() || llmError.isNullOrBlank()) return@execute
+                    _state.update { state ->
+                        if (llmError in state.errors) state else state.copy(errors = state.errors + llmError)
+                    }
+                } catch (error: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                } catch (error: Exception) {
+                    Log.e("HzRecruit", "summary", error)
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            // ViewModel.onCleared already shut the thread down.
         }
     }
 

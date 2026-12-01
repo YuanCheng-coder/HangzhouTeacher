@@ -4,13 +4,18 @@ import android.content.Context
 import android.util.Log
 import com.hzedu.recruit.model.Employment
 import com.hzedu.recruit.model.Notice
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
 import java.io.IOException
@@ -31,6 +36,7 @@ class NoticeRepository(context: Context) {
     private val app = context.applicationContext
     private val dao = AppDatabase.get(app).notices()
     private val settings = SettingsStore(app)
+    private val writeMutex = Mutex()
 
     suspend fun load(): List<Notice> = dedupe(dao.all().map { it.toNotice() })
 
@@ -50,17 +56,46 @@ class NoticeRepository(context: Context) {
 
     suspend fun sync(): SyncReport = withContext(Dispatchers.IO) {
         val fresh = fetchAll()
-        val year = LocalDate.now().year.toString()
-        val llmOn = settings.llmConfig().enabled
-        val pending = dao.all().map { it.toNotice() }.filter { notice ->
-            val recent = notice.publishedOn?.startsWith(year) == true
-            recent && (!notice.summarized || (llmOn && !notice.briefByLlm))
-        }
-        val pool = (fresh.notices + pending).distinctBy { it.url }
-        val enriched = enrich(pool)
-        val merged = dedupe(enriched.notices)
         val now = System.currentTimeMillis()
-        for (notice in merged) {
+        writeMutex.withLock {
+            saveFetched(dedupe(fresh.notices), now)
+            settings.lastSyncAt = now
+            SyncReport(load(), fresh.errors, now)
+        }
+    }
+
+    /**
+     * Summarizes notices that still need a brief, one at a time, on the caller thread.
+     * The list refresh must not call this. After each notice is stored, [onSummarized] runs
+     * before the next fetch starts. Stops when [active] is false.
+     */
+    suspend fun summarizePending(active: () -> Boolean, onSummarized: (Notice) -> Unit): String? {
+        if (!active()) return null
+        currentCoroutineContext().ensureActive()
+        val year = LocalDate.now().year.toString()
+        val llm = settings.llmConfig()
+        val pending = noticesNeedingSummary(dao.all().map { it.toNotice() }, llm.enabled, year)
+        if (pending.isEmpty()) return null
+        val session = LlmSession(llm)
+        for (notice in pending) {
+            if (!active()) return null
+            currentCoroutineContext().ensureActive()
+            val updated = enrichOne(notice, session)
+            if (Thread.currentThread().isInterrupted || !active()) return null
+            if (!updated.summarized) continue
+            val published = writeMutex.withLock {
+                if (!active()) return@withLock null
+                saveFetched(listOf(updated), System.currentTimeMillis())
+                dao.find(updated.url)?.toNotice()
+            }
+            if (published != null) onSummarized(published)
+            if (!active()) return null
+        }
+        return if (active()) session.message else null
+    }
+
+    private suspend fun saveFetched(notices: List<Notice>, now: Long) {
+        for (notice in notices) {
             val previous = dao.find(notice.url)
             if (previous == null && dao.insert(notice.toEntity(now, now)) != -1L) continue
             val stored = previous ?: dao.find(notice.url) ?: continue
@@ -92,9 +127,6 @@ class NoticeRepository(context: Context) {
                 ),
             )
         }
-        settings.lastSyncAt = now
-        val errors = enriched.llmError?.let { fresh.errors + it } ?: fresh.errors
-        SyncReport(load(), errors, now)
     }
 
     private suspend fun fetchAll(): SourceBatch = coroutineScope {
@@ -157,33 +189,6 @@ class NoticeRepository(context: Context) {
         }
     }
 
-    private suspend fun enrich(notices: List<Notice>): Enrichment {
-        val year = LocalDate.now().year.toString()
-        val llm = settings.llmConfig()
-        val rows = dao.all().associateBy { it.url }
-        val targets = notices
-            .filter { notice ->
-                val row = rows[notice.url]
-                val recent = notice.publishedOn?.startsWith(year) == true ||
-                    notice.title.contains("…") ||
-                    notice.title.contains("...")
-                if (!recent) return@filter false
-                val needBody = row?.summarized != true || NoticeBody.storedLooksClipped(row.excerpt)
-                val needLlm = llm.enabled && row?.briefByLlm != true
-                needBody || needLlm
-            }
-            .sortedByDescending { it.publishedOn.orEmpty() }
-            .take(if (llm.enabled) 12 else 30)
-            .map { it.url }
-            .toSet()
-        if (targets.isEmpty()) return Enrichment(notices, null)
-        val session = LlmSession(llm)
-        val updated = notices.map { notice ->
-            if (notice.url !in targets) notice else enrichOne(notice, session)
-        }
-        return Enrichment(updated, session.message)
-    }
-
     private fun enrichOne(notice: Notice, session: LlmSession): Notice {
         return try {
             val html = RecruitHttp.get(notice.url, null)
@@ -224,6 +229,11 @@ class NoticeRepository(context: Context) {
                 briefByLlm = model != null,
                 salaryMonthly = NoticeRules.salaryMonthly("$title $plain") ?: notice.salaryMonthly,
             )
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: InterruptedException) {
+            Thread.currentThread().interrupt()
+            notice
         } catch (error: Exception) {
             Log.e("HzRecruit", "brief ${notice.url}", error)
             notice
@@ -260,7 +270,24 @@ class NoticeRepository(context: Context) {
     }
 }
 
-private data class Enrichment(val notices: List<Notice>, val llmError: String?)
+internal fun noticesNeedingSummary(
+    notices: List<Notice>,
+    llmEnabled: Boolean,
+    year: String,
+): List<Notice> {
+    return notices
+        .filter { notice ->
+            val recent = notice.publishedOn?.startsWith(year) == true ||
+                notice.title.contains("…") ||
+                notice.title.contains("...")
+            if (!recent) return@filter false
+            val needBody = !notice.summarized || NoticeBody.storedLooksClipped(notice.excerpt)
+            val needLlm = llmEnabled && !notice.briefByLlm
+            needBody || needLlm
+        }
+        .sortedByDescending { it.publishedOn.orEmpty() }
+        .take(if (llmEnabled) 12 else 30)
+}
 
 private fun dedupe(notices: List<Notice>): List<Notice> {
     val best = LinkedHashMap<String, Notice>()
