@@ -44,7 +44,6 @@ import com.hzedu.recruit.model.employmentLabel
 import com.hzedu.recruit.model.formatMonthDay
 import com.hzedu.recruit.ui.theme.Amber
 import com.hzedu.recruit.ui.theme.Far
-import com.hzedu.recruit.ui.theme.Ink
 import com.hzedu.recruit.ui.theme.Muted
 import com.hzedu.recruit.ui.theme.RadarRed
 import com.hzedu.recruit.ui.theme.Teal
@@ -159,6 +158,7 @@ fun DetailScreen(
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
                         .padding(12.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
                 )
             }
@@ -199,7 +199,7 @@ private fun NoticeBodyText(url: String, text: String) {
             NoticeBody.paragraphs(shown).forEach { paragraph ->
                 Text(
                     paragraph,
-                    color = Ink,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 16.sp,
                     lineHeight = 24.sp,
                 )
