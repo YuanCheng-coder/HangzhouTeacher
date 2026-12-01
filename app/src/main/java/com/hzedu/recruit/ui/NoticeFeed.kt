@@ -37,8 +37,12 @@ import com.hzedu.recruit.model.Notice
 import com.hzedu.recruit.model.Stage
 import com.hzedu.recruit.model.employmentLabel
 import com.hzedu.recruit.model.formatMonthDay
+import com.hzedu.recruit.ui.theme.Ink
 import com.hzedu.recruit.ui.theme.Muted
+import com.hzedu.recruit.ui.theme.Paper
 import com.hzedu.recruit.ui.theme.RadarRed
+import com.hzedu.recruit.ui.theme.Sage
+import com.hzedu.recruit.ui.theme.Teal
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -98,20 +102,16 @@ fun RadarNoticeCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(MaterialTheme.colorScheme.surface)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("[${notice.district}]", color = RadarRed, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                "  [${employmentLabel(notice.employment)}]",
-                color = Muted,
-                fontSize = 13.sp,
-            )
+            SoftTag(notice.district, Sage, Teal)
+            SoftTag(employmentLabel(notice.employment), Paper, Ink)
             if (notice.stage == Stage.PUBLICITY || notice.stage == Stage.PROGRESS) {
-                Text("  [${stageWord(notice)}]", color = Muted, fontSize = 13.sp)
+                SoftTag(stageWord(notice), Paper, Muted)
             }
             if (fitsCurrentPrefs(notice)) {
                 Text(
@@ -187,6 +187,21 @@ private fun fitsCurrentPrefs(notice: Notice): Boolean {
     val context = LocalContext.current
     val store = remember { SettingsStore(context) }
     return NoticeRules.fitsPreferences(notice, store.districts, store.subjects)
+}
+
+@Composable
+private fun SoftTag(text: String, background: androidx.compose.ui.graphics.Color, foreground: androidx.compose.ui.graphics.Color) {
+    Text(
+        text,
+        color = foreground,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier
+            .padding(end = 6.dp)
+            .clip(RoundedCornerShape(99.dp))
+            .background(background)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    )
 }
 
 fun shareText(notice: Notice): String = buildString {

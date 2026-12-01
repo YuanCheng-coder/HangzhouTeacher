@@ -2,18 +2,33 @@ package com.hzedu.recruit.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 
-val RadarRed = Color(0xFFC4716A)
-val Teal = Color(0xFF5E8F86)
-val Amber = Color(0xFFC4925A)
-val Ink = Color(0xFF3E3A36)
-val Paper = Color(0xFFF6F1EC)
-val Card = Color(0xFFFFFBF8)
-val Muted = Color(0xFF9A918A)
+val RadarRed = Color(0xFFB56B73)
+val Teal = Color(0xFF6D8F86)
+val Amber = Color(0xFFC4A06A)
+val Ink = Color(0xFF3C3834)
+val Paper = Color(0xFFF4EFE8)
+val Card = Color(0xFFFFFCF8)
+val Muted = Color(0xFF8E857C)
+val Sage = Color(0xFFE7F0EC)
+
+private val AppType = Typography(
+    headlineSmall = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp, color = Ink),
+    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+    titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp),
+    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
+    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+)
 
 private val LightColors = lightColorScheme(
     primary = RadarRed,
@@ -41,6 +56,7 @@ private val DarkColors = darkColorScheme(
 fun HzTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        typography = AppType,
         content = content,
     )
 }
