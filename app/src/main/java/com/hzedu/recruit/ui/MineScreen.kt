@@ -25,8 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import com.hzedu.recruit.data.LlmConfig
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,10 +72,6 @@ fun MineScreen(
     var districts by remember { mutableStateOf(store.districts) }
     var subjects by remember { mutableStateOf(store.subjects) }
     var showAddress by remember { mutableStateOf(false) }
-    var llmOn by remember { mutableStateOf(store.llmEnabled) }
-    var llmKey by remember { mutableStateOf(store.llmApiKey) }
-    var llmModel by remember { mutableStateOf(store.llmModel.ifBlank { LlmConfig.DEFAULT_MODEL }) }
-    var llmUrl by remember { mutableStateOf(store.llmBaseUrl.ifBlank { LlmConfig.DEFAULT_BASE_URL }) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val districtOptions = SourceCatalog.districts
 
@@ -172,54 +166,6 @@ fun MineScreen(
                 }
                 scope.launch(Dispatchers.IO) { ReminderScheduler.runNow(context) }
             }) { Text("现在同步并提醒一次") }
-        }
-        Section(title = "大模型摘要") {
-            RowSwitch(
-                title = "用大模型写摘要",
-                checked = llmOn,
-                onChecked = {
-                    llmOn = it
-                    store.llmEnabled = it
-                },
-            )
-            Text(
-                "打开后，人数、条件、考试方式和社招或校招由大模型从原文提取。没填密钥时仍用原来的规则。密钥只存在这台手机。",
-                color = Muted,
-                fontSize = 12.sp,
-            )
-            OutlinedTextField(
-                value = llmKey,
-                onValueChange = {
-                    llmKey = it
-                    store.llmApiKey = it
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                label = { Text("API Key") },
-                placeholder = { Text("sk-...") },
-            )
-            OutlinedTextField(
-                value = llmModel,
-                onValueChange = {
-                    llmModel = it
-                    store.llmModel = it
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("模型") },
-            )
-            OutlinedTextField(
-                value = llmUrl,
-                onValueChange = {
-                    llmUrl = it
-                    store.llmBaseUrl = it
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("接口") },
-            )
-            Text("默认是 DeepSeek。兼容 OpenAI 格式的接口也可以改这里。每次更新最多重写 12 条。", color = Muted, fontSize = 12.sp)
         }
         Section(title = "通勤距离") {
             Row(
