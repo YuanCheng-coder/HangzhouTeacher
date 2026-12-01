@@ -1,0 +1,14 @@
+---
+description: 杭教招聘的后续改动都要提交并推送到 GitHub
+alwaysApply: true
+---
+
+# 持续更新并提交
+
+后续功能都在这个仓库里改：`HangzhouTeacher`，远程是 https://github.com/YuanCheng-coder/HangzhouTeacher
+
+每次完成一处改动后：
+
+1. 只提交这个仓库里的相关文件，不要提交 `local.properties`、构建产物或密钥。
+2. 用一句说明原因的提交信息创建 git commit。
+3. 推送到 `origin` 的 `main`。
