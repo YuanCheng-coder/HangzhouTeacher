@@ -19,35 +19,38 @@ import com.hzedu.recruit.model.channelLabel
 
 @Composable
 fun NoticeSummary(notice: Notice, compact: Boolean) {
-    val pending = !notice.summarized &&
-        notice.headcount == null &&
-        notice.conditions.isNullOrBlank() &&
-        notice.exam.isNullOrBlank() &&
-        notice.recruitChannel == RecruitChannel.UNKNOWN
-    if (pending) {
-        Text(
-            "摘要还在读取",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-            modifier = Modifier.padding(top = 8.dp),
-        )
+    val rows = listOf(
+        "人数" to summaryValue(notice.summarized, notice.headcount?.let { "${it}人" }),
+        "条件" to summaryValue(notice.summarized, notice.conditions),
+        "考试" to summaryValue(notice.summarized, notice.exam),
+        "招聘" to summaryValue(
+            notice.summarized,
+            notice.recruitChannel.takeIf { it != RecruitChannel.UNKNOWN }?.let(::channelLabel),
+        ),
+    )
+    val visible = if (compact) {
+        rows.filter { (_, value) -> value != "未写明" && value != "读取中" }
+    } else {
+        rows
+    }
+    if (visible.isEmpty()) {
+        if (compact && !notice.summarized) {
+            Text(
+                "摘要还在读取",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
         return
     }
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        SummaryLine("人数", summaryValue(notice.summarized, notice.headcount?.let { "${it}人" }), compact)
-        SummaryLine("条件", summaryValue(notice.summarized, notice.conditions), compact)
-        SummaryLine("考试", summaryValue(notice.summarized, notice.exam), compact)
-        SummaryLine(
-            "招聘",
-            summaryValue(
-                notice.summarized,
-                notice.recruitChannel.takeIf { it != RecruitChannel.UNKNOWN }?.let(::channelLabel),
-            ),
-            compact,
-        )
+        visible.forEach { (label, value) ->
+            SummaryLine(label, value, compact)
+        }
     }
 }
 

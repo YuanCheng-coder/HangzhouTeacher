@@ -113,10 +113,7 @@ fun BulletinScreen(
                     item {
                         val portal = state.district?.let { SourceCatalog.portalFor(it) }
                         Column(Modifier.padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                if (portal != null) "这个区的岗位主要发在报名系统里，公告栏目还没同步到。"
-                                else "这个条件下还没有公告。",
-                            )
+                            Text("这个条件下还没有公告。")
                             if (portal != null) {
                                 Text(
                                     "去报名 · ${portal.name}",

@@ -40,7 +40,7 @@ fun SignupScreen() {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         Text(
-            "这些区的岗位经常只发在报名系统里，点进去直接报。",
+            "各区报名系统。正在报名的公告在「公告」里。",
             color = Muted,
             fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
