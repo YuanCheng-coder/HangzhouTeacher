@@ -8,19 +8,27 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +45,7 @@ import com.hzedu.recruit.model.Employment
 import com.hzedu.recruit.model.Notice
 import com.hzedu.recruit.ui.theme.Muted
 import com.hzedu.recruit.ui.theme.RadarRed
+import com.hzedu.recruit.ui.theme.Sage
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -63,39 +72,41 @@ fun FeedScreen(
     val pullRefreshState = rememberPullRefreshState(refreshing = state.refreshing, onRefresh = onRefresh)
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "杭教招聘",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    "日历",
-                    color = RadarRed,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .clickable(onClick = onOpenCalendar)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
-            Text("杭州教师编制和编外", color = Muted, fontSize = 13.sp)
-            Spacer(Modifier.height(10.dp))
-            Text(
-                if (state.refreshing) "正在更新公告…" else "搜索公告、学校、学科",
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).height(44.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(22.dp))
                     .background(MaterialTheme.colorScheme.surface)
                     .clickable(onClick = onOpenSearch)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                color = Muted,
-                fontSize = 14.sp,
-            )
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Search, contentDescription = null, tint = Muted, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (state.refreshing) "正在更新公告…" else "搜索公告、学校、学科",
+                    color = Muted,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Sage)
+                    .clickable(onClick = onOpenCalendar),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.CalendarMonth, contentDescription = "日历", tint = RadarRed)
+            }
         }
         Box(Modifier.fillMaxSize().pullRefresh(pullRefreshState)) {
             if (state.loading && state.notices.isEmpty()) {

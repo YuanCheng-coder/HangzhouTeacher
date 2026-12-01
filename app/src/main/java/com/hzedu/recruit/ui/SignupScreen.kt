@@ -34,16 +34,10 @@ fun SignupScreen() {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Text(
-            "报名",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        Text(
             "各区报名系统。正在报名的公告在「公告」里。",
             color = Muted,
             fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
         )
         LazyColumn(
             contentPadding = PaddingValues(12.dp),

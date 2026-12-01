@@ -69,13 +69,7 @@ fun BulletinScreen(
     val pullRefreshState = rememberPullRefreshState(refreshing = state.refreshing, onRefresh = onRefresh)
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text(
-            "公告",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             TabText("全部", state.employment == null && !state.signingOnly && !state.closingSoonOnly, onShowAll, Modifier.weight(1f))
             TabText("编制", state.employment == Employment.ESTABLISHMENT, { onEmployment(Employment.ESTABLISHMENT) }, Modifier.weight(1f))
             TabText("编外", state.employment == Employment.CONTRACT, { onEmployment(Employment.CONTRACT) }, Modifier.weight(1f))
