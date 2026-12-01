@@ -43,6 +43,7 @@ import com.hzedu.recruit.model.Employment
 import com.hzedu.recruit.model.Notice
 import com.hzedu.recruit.ui.theme.Muted
 import com.hzedu.recruit.ui.theme.RadarRed
+import com.hzedu.recruit.ui.theme.Sage
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterialApi::class)
@@ -86,7 +87,7 @@ fun BulletinScreen(
                 onClick = onToggleClosingSoon,
                 label = { Text("即将截止") },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = RadarRed.copy(alpha = 0.12f),
+                    selectedContainerColor = Sage,
                     selectedLabelColor = RadarRed,
                 ),
             )

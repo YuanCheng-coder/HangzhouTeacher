@@ -51,6 +51,7 @@ import com.hzedu.recruit.ui.WeekScreen
 import com.hzedu.recruit.ui.theme.HzTheme
 import com.hzedu.recruit.ui.theme.Muted
 import com.hzedu.recruit.ui.theme.RadarRed
+import com.hzedu.recruit.ui.theme.Sage
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -158,7 +159,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = RadarRed,
                             selectedTextColor = RadarRed,
-                            indicatorColor = RadarRed.copy(alpha = 0.16f),
+                            indicatorColor = Sage,
                             unselectedIconColor = Muted,
                             unselectedTextColor = Muted,
                         ),

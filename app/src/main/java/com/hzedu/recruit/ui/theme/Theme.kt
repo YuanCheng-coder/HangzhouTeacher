@@ -11,14 +11,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val RadarRed = Color(0xFFB56B73)
-val Teal = Color(0xFF6D8F86)
-val Amber = Color(0xFFC4A06A)
-val Ink = Color(0xFF3C3834)
-val Paper = Color(0xFFF4EFE8)
-val Card = Color(0xFFFFFCF8)
-val Muted = Color(0xFF8E857C)
-val Sage = Color(0xFFE7F0EC)
+val RadarRed = Color(0xFFFF2442)
+val Teal = Color(0xFFFF2442)
+val Amber = Color(0xFFFF8F1F)
+val Far = Color(0xFF8C8C8C)
+val Ink = Color(0xFF333333)
+val Paper = Color(0xFFF7F7F8)
+val Card = Color(0xFFFFFFFF)
+val Muted = Color(0xFF999999)
+val Sage = Color(0xFFFFF0F2)
+val ChipFill = Color(0xFFF5F5F5)
+private val Body = Color(0xFF666666)
 
 private val AppType = Typography(
     headlineSmall = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp, color = Ink),
@@ -33,16 +36,24 @@ private val AppType = Typography(
 private val LightColors = lightColorScheme(
     primary = RadarRed,
     onPrimary = Color.White,
-    secondary = Amber,
+    primaryContainer = Sage,
+    onPrimaryContainer = RadarRed,
+    secondary = RadarRed,
     onSecondary = Color.White,
+    secondaryContainer = Sage,
+    onSecondaryContainer = RadarRed,
     background = Paper,
     onBackground = Ink,
     surface = Card,
     onSurface = Ink,
+    surfaceVariant = ChipFill,
+    onSurfaceVariant = Body,
+    outline = Muted,
+    outlineVariant = ChipFill,
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFE7B2AC),
+    primary = Color(0xFFFF6B81),
     onPrimary = Color(0xFF3B2422),
     secondary = Color(0xFFE6B15A),
     onSecondary = Color(0xFF3A2500),

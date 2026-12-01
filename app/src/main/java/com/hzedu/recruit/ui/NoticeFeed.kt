@@ -37,9 +37,9 @@ import com.hzedu.recruit.model.Notice
 import com.hzedu.recruit.model.Stage
 import com.hzedu.recruit.model.employmentLabel
 import com.hzedu.recruit.model.formatMonthDay
+import com.hzedu.recruit.ui.theme.ChipFill
 import com.hzedu.recruit.ui.theme.Ink
 import com.hzedu.recruit.ui.theme.Muted
-import com.hzedu.recruit.ui.theme.Paper
 import com.hzedu.recruit.ui.theme.RadarRed
 import com.hzedu.recruit.ui.theme.Sage
 import com.hzedu.recruit.ui.theme.Teal
@@ -109,9 +109,9 @@ fun RadarNoticeCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SoftTag(notice.district, Sage, Teal)
-            SoftTag(employmentLabel(notice.employment), Paper, Ink)
+            SoftTag(employmentLabel(notice.employment), ChipFill, Ink)
             if (notice.stage == Stage.PUBLICITY || notice.stage == Stage.PROGRESS) {
-                SoftTag(stageWord(notice), Paper, Muted)
+                SoftTag(stageWord(notice), ChipFill, Muted)
             }
             if (fitsCurrentPrefs(notice)) {
                 Text(
@@ -122,7 +122,7 @@ fun RadarNoticeCard(
                     modifier = Modifier
                         .padding(start = 6.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(RadarRed.copy(alpha = 0.12f))
+                        .background(Sage)
                         .padding(horizontal = 5.dp, vertical = 1.dp),
                 )
             }
