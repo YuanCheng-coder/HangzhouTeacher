@@ -47,7 +47,13 @@ import com.hzedu.recruit.ui.theme.Teal
 import java.time.LocalDate
 
 @Composable
-fun DetailScreen(notice: Notice, commute: Commute?, onBack: () -> Unit) {
+fun DetailScreen(
+    notice: Notice,
+    commute: Commute?,
+    favorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
     val today = LocalDate.now()
@@ -62,7 +68,19 @@ fun DetailScreen(notice: Notice, commute: Commute?, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = onBack) { Text("返回") }
-                Text("公告详情", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(
+                    "公告详情",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onToggleFavorite) {
+                    Text(
+                        if (favorite) "已收藏" else "收藏",
+                        color = if (favorite) RadarRed else Muted,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         },
         bottomBar = {

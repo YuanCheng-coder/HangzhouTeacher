@@ -40,11 +40,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hzedu.recruit.ui.BulletinScreen
 import com.hzedu.recruit.ui.CalendarScreen
 import com.hzedu.recruit.ui.DetailScreen
+import com.hzedu.recruit.ui.FavoritesScreen
 import com.hzedu.recruit.ui.FeedScreen
 import com.hzedu.recruit.ui.MineScreen
 import com.hzedu.recruit.ui.RecruitViewModel
 import com.hzedu.recruit.ui.SearchScreen
 import com.hzedu.recruit.ui.SignupScreen
+import com.hzedu.recruit.ui.WeekScreen
 import com.hzedu.recruit.ui.theme.HzTheme
 import com.hzedu.recruit.ui.theme.Muted
 import com.hzedu.recruit.ui.theme.RadarRed
@@ -70,6 +72,8 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
     var selectedUrl by remember { mutableStateOf<String?>(null) }
     var searchOpen by remember { mutableStateOf(false) }
     var calendarOpen by remember { mutableStateOf(false) }
+    var weekOpen by remember { mutableStateOf(false) }
+    var favoritesOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var canNotify by remember { mutableStateOf(notificationsAllowed(context)) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -82,6 +86,8 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
     }
     BackHandler(enabled = searchOpen && selectedUrl == null) { searchOpen = false }
     BackHandler(enabled = calendarOpen && selectedUrl == null) { calendarOpen = false }
+    BackHandler(enabled = weekOpen && selectedUrl == null) { weekOpen = false }
+    BackHandler(enabled = favoritesOpen && selectedUrl == null) { favoritesOpen = false }
     BackHandler(enabled = selectedUrl != null) { selectedUrl = null }
 
     val notice = state.notices.find { it.url == selectedUrl }
@@ -89,6 +95,8 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
         DetailScreen(
             notice = notice,
             commute = state.commutes[notice.url],
+            favorite = notice.url in state.favoriteUrls,
+            onToggleFavorite = { viewModel.toggleFavorite(notice.url) },
             onBack = { selectedUrl = null },
         )
         return
@@ -111,6 +119,22 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
             commutes = state.commutes,
             onBack = { calendarOpen = false },
             onOpenNotice = { selectedUrl = it.url },
+        )
+        return
+    }
+    if (weekOpen) {
+        WeekScreen(
+            state = state,
+            onOpenNotice = { selectedUrl = it.url },
+            onClose = { weekOpen = false },
+        )
+        return
+    }
+    if (favoritesOpen) {
+        FavoritesScreen(
+            state = state,
+            onOpenNotice = { selectedUrl = it.url },
+            onClose = { favoritesOpen = false },
         )
         return
     }
@@ -168,6 +192,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
                         viewModel.focusSigning()
                         tab = Tab.Bulletin
                     },
+                    onOpenWeek = { weekOpen = true },
                 )
                 Tab.Bulletin -> BulletinScreen(
                     state = state,
@@ -180,6 +205,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
                     onToggleSigning = viewModel::toggleSigning,
                     onToggleClosingSoon = viewModel::toggleClosingSoon,
                     onShowAll = viewModel::showAll,
+                    onDistanceSort = viewModel::toggleDistanceSort,
                 )
                 Tab.Signup -> SignupScreen()
                 Tab.Mine -> MineScreen(
@@ -188,6 +214,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
                     onReminderTime = viewModel::setReminderTime,
                     onReminderEnabled = viewModel::setReminderEnabled,
                     onSaveAddress = viewModel::saveHomeAddress,
+                    onOpenFavorites = { favoritesOpen = true },
                 )
             }
         }
