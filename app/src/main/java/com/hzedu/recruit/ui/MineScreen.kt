@@ -1,9 +1,7 @@
 package com.hzedu.recruit.ui
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,10 +19,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,7 +55,7 @@ fun MineScreen(
     notificationsEnabled: Boolean,
     onReminderTime: (Int, Int) -> Unit,
     onReminderEnabled: (Boolean) -> Unit,
-    onSaveAddress: (String) -> Unit,
+    onUseCurrentAddress: () -> Unit,
     onOpenFavorites: () -> Unit,
     onFollowedSubjects: (Set<String>) -> Unit,
     onFollowedDistricts: (Set<String>) -> Unit,
@@ -71,18 +67,31 @@ fun MineScreen(
     var onlyNew by remember { mutableStateOf(store.onlyWhenNew) }
     var districts by remember { mutableStateOf(store.districts) }
     var subjects by remember { mutableStateOf(store.subjects) }
-    var showAddress by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { granted ->
+        if (granted.values.any { it }) onUseCurrentAddress()
+    }
     val districtOptions = SourceCatalog.districts
-
-    if (showAddress) {
-        AddressDialog(
-            address = state.homeAddress,
-            locating = state.locating,
-            error = state.addressError,
-            onDismiss = { showAddress = false },
-            onSave = onSaveAddress,
-        )
+    fun locationGranted(): Boolean {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+        return fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED
+    }
+    fun requestCurrentAddress() {
+        if (locationGranted()) onUseCurrentAddress()
+        else {
+            locationLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        }
+    }
+    LaunchedEffect(state.homeAddress) {
+        if (state.homeAddress.isBlank() && !state.locating && locationGranted()) onUseCurrentAddress()
     }
 
     Column(
@@ -96,25 +105,15 @@ fun MineScreen(
     ) {
         val favoriteCount = state.notices.count { it.url in state.favoriteUrls }
         Section(title = "收藏") {
-            Row(
+            Text(
+                if (favoriteCount == 0) "还没有收藏" else "$favoriteCount 条公告",
+                color = if (favoriteCount == 0) Muted else MaterialTheme.colorScheme.onSurface,
+                fontSize = if (favoriteCount == 0) 12.sp else 15.sp,
+                fontWeight = if (favoriteCount == 0) FontWeight.Normal else FontWeight.SemiBold,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onOpenFavorites),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (favoriteCount == 0) "还没有收藏" else "$favoriteCount 条公告",
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        if (favoriteCount == 0) "在公告详情里点收藏" else "最近收藏的在前",
-                        color = Muted,
-                        fontSize = 12.sp,
-                    )
-                }
-                Text("打开", color = RadarRed)
-            }
+            )
         }
         if (!notificationsEnabled) {
             Text(
@@ -167,32 +166,26 @@ fun MineScreen(
                 scope.launch(Dispatchers.IO) { ReminderScheduler.runNow(context) }
             }) { Text("现在同步并提醒一次") }
         }
-        Section(title = "通勤距离") {
-            Row(
+        Section(title = "出发地址") {
+            Text(
+                when {
+                    state.locating -> "正在获取当前位置"
+                    state.homeAddress.isBlank() -> "获取当前位置"
+                    else -> state.homeAddress
+                },
+                color = if (state.homeAddress.isBlank() || state.locating) Muted else MaterialTheme.colorScheme.onSurface,
+                fontSize = if (state.homeAddress.isBlank() || state.locating) 12.sp else 15.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { showAddress = true },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("出发地址", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        when {
-                            state.locating -> "正在计算"
-                            state.homeAddress.isBlank() -> "填写后，公告会标出远近"
-                            else -> state.homeAddress
-                        },
-                        color = if (state.homeAddress.isBlank()) RadarRed else Muted,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text("修改", color = RadarRed)
+                    .clickable { requestCurrentAddress() },
+            )
+            if (!state.addressError.isNullOrBlank()) {
+                Text(state.addressError, color = RadarRed, fontSize = 12.sp)
             }
         }
         Section(title = "关注的学科") {
-            Text("选中后，刷新出来的公告会优先排这些学科。通知也只看这里。", color = Muted, fontSize = 12.sp)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -209,7 +202,6 @@ fun MineScreen(
                 }
             }
             Text("区县", fontWeight = FontWeight.SemiBold)
-            Text("选中的区会一起提高排序，通知也只看这些区。", color = Muted, fontSize = 12.sp)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -225,26 +217,6 @@ fun MineScreen(
                     )
                 }
             }
-        }
-        Section(title = "公告来源") {
-            SourceCatalog.sources.forEach { source ->
-                Text(
-                    "${source.district}  ${source.name}",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source.columnUrl)))
-                        }
-                        .padding(vertical = 4.dp),
-                    color = RadarRed,
-                )
-            }
-            Text(
-                "手机重启后会重新登记提醒。强制停止应用后，需要再打开一次。",
-                color = Muted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
         }
     }
 }
@@ -276,69 +248,3 @@ private fun RowSwitch(title: String, checked: Boolean, onChecked: (Boolean) -> U
     }
 }
 
-@Composable
-private fun AddressDialog(
-    address: String,
-    locating: Boolean,
-    error: String?,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    var draft by remember { mutableStateOf(address) }
-    var awaiting by remember { mutableStateOf(false) }
-    var sawBusy by remember { mutableStateOf(false) }
-    LaunchedEffect(locating, error, awaiting) {
-        if (!awaiting) return@LaunchedEffect
-        if (locating) sawBusy = true
-        if (sawBusy && !locating) {
-            awaiting = false
-            sawBusy = false
-            if (error == null) onDismiss()
-        }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("出发地址") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("每条公告会标出直线距离。5公里内为近，15公里内为中。", color = Muted, fontSize = 13.sp)
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text("区、路或小区") },
-                )
-                if (awaiting && !error.isNullOrBlank()) {
-                    Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    if (draft.isBlank()) {
-                        onSave("")
-                        onDismiss()
-                    } else {
-                        sawBusy = false
-                        awaiting = true
-                        onSave(draft)
-                    }
-                },
-                enabled = !locating,
-            ) { Text(if (locating && awaiting) "计算中" else "计算距离") }
-        },
-        dismissButton = {
-            Row {
-                if (address.isNotBlank()) {
-                    TextButton(onClick = {
-                        onSave("")
-                        onDismiss()
-                    }) { Text("清除") }
-                }
-                TextButton(onClick = onDismiss) { Text("取消") }
-            }
-        },
-    )
-}

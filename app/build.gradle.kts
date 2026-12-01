@@ -25,8 +25,8 @@ android {
         applicationId = "com.hzedu.recruit"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.8.2"
+        versionCode = 13
+        versionName = "1.8.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "LLM_API_KEY", "\"${localProperty("llm.apiKey")}\"")
     }

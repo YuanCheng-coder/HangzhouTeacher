@@ -16,8 +16,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -78,11 +83,11 @@ fun DetailScreen(
                     fontSize = 18.sp,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onToggleFavorite) {
-                    Text(
-                        if (favorite) "已收藏" else "收藏",
-                        color = if (favorite) RadarRed else Muted,
-                        fontWeight = FontWeight.SemiBold,
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        if (favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                        contentDescription = if (favorite) "已收藏" else "收藏",
+                        tint = if (favorite) RadarRed else Muted,
                     )
                 }
             }

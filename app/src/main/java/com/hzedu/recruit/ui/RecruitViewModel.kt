@@ -218,6 +218,24 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun useCurrentAddress() {
+        if (_state.value.locating) return
+        _state.update { it.copy(locating = true, addressError = null) }
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.IO) { locator.locateHere() }
+            if (found == null) {
+                _state.update { it.copy(locating = false, addressError = "没有拿到当前位置") }
+                return@launch
+            }
+            val (text, geo) = found
+            settings.saveHome(text, geo)
+            val commutes = withContext(Dispatchers.IO) { locator.measure(geo, _state.value.notices) }
+            _state.update {
+                it.copy(homeAddress = text, commutes = commutes, locating = false, addressError = null)
+            }
+        }
+    }
+
     private fun remeasure(notices: List<Notice>) {
         val home = settings.homeGeo() ?: return
         viewModelScope.launch {

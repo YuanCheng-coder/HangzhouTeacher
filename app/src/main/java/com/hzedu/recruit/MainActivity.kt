@@ -218,7 +218,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
                     notificationsEnabled = canNotify,
                     onReminderTime = viewModel::setReminderTime,
                     onReminderEnabled = viewModel::setReminderEnabled,
-                    onSaveAddress = viewModel::saveHomeAddress,
+                    onUseCurrentAddress = viewModel::useCurrentAddress,
                     onOpenFavorites = { favoritesOpen = true },
                     onFollowedSubjects = viewModel::setFollowedSubjects,
                     onFollowedDistricts = viewModel::setFollowedDistricts,

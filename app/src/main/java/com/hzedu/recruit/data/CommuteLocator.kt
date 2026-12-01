@@ -1,19 +1,34 @@
 package com.hzedu.recruit.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Geocoder
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Looper
 import com.hzedu.recruit.model.Notice
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class CommuteLocator(context: Context) {
-    private val geocoder = Geocoder(context.applicationContext, Locale.CHINA)
-    private val cacheFile = File(context.applicationContext.filesDir, "geo-cache.json")
+    private val appContext = context.applicationContext
+    private val geocoder = Geocoder(appContext, Locale.CHINA)
+    private val cacheFile = File(appContext.filesDir, "geo-cache.json")
     private val cache = loadCache()
     private val geocodePool = Executors.newSingleThreadExecutor()
+
+    fun locateHere(): Pair<String, Geo>? {
+        val location = currentLocation() ?: return null
+        val geo = Geo(location.latitude, location.longitude)
+        val address = reverse(location) ?: return null
+        return address to geo
+    }
 
     fun locateAddress(text: String): Geo? {
         val query = if ("杭州" in text) text else "杭州市$text"
@@ -66,6 +81,72 @@ class CommuteLocator(context: Context) {
             return it
         }
         return null
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun currentLocation(): Location? {
+        return try {
+            readLocation()
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun readLocation(): Location? {
+        val manager = appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
+        val last = providers
+            .mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.time }
+        if (last != null && System.currentTimeMillis() - last.time < 120_000) return last
+        val provider = providers.firstOrNull() ?: return last
+        val latch = CountDownLatch(1)
+        var fresh: Location? = null
+        if (Build.VERSION.SDK_INT >= 30) {
+            val executor = Executors.newSingleThreadExecutor()
+            manager.getCurrentLocation(provider, null, executor) { location ->
+                fresh = location
+                latch.countDown()
+            }
+            latch.await(8, TimeUnit.SECONDS)
+            executor.shutdown()
+        } else {
+            val listener = LocationListener { location ->
+                fresh = location
+                latch.countDown()
+            }
+            manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+            latch.await(8, TimeUnit.SECONDS)
+            manager.removeUpdates(listener)
+        }
+        return fresh ?: last
+    }
+
+    @Suppress("DEPRECATION")
+    private fun reverse(location: Location): String? {
+        val future = geocodePool.submit<String?> {
+            try {
+                if (!Geocoder.isPresent()) return@submit null
+                val place = geocoder.getFromLocation(location.latitude, location.longitude, 1)
+                    ?.firstOrNull() ?: return@submit null
+                val parts = listOf(place.adminArea, place.locality, place.subLocality, place.thoroughfare, place.featureName)
+                    .mapNotNull { it?.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                val line = parts.joinToString("").ifBlank { place.getAddressLine(0).orEmpty().trim() }
+                line.removePrefix("中国").ifBlank { null }
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return try {
+            future.get(3, TimeUnit.SECONDS)
+        } catch (_: Exception) {
+            future.cancel(true)
+            null
+        }
     }
 
     @Suppress("DEPRECATION")
