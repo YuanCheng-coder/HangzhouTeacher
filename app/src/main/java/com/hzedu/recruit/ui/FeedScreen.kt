@@ -45,7 +45,7 @@ fun FeedScreen(
     state: UiState,
     onRefresh: () -> Unit,
     onOpenNotice: (Notice) -> Unit,
-    onOpenBulletin: () -> Unit,
+    onOpenSearch: () -> Unit,
     onShowAll: () -> Unit,
     onShowEstablishment: () -> Unit,
     onShowContract: () -> Unit,
@@ -69,7 +69,7 @@ fun FeedScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .clickable(onClick = onOpenBulletin)
+                    .clickable(onClick = onOpenSearch)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 color = Muted,
                 fontSize = 14.sp,

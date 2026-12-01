@@ -84,6 +84,24 @@ class SettingsStore(context: Context) {
         get() = prefs.getString(KEY_LLM_URL, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_LLM_URL, value.trim()).apply()
 
+    var searchHistory: List<String>
+        get() = prefs.getString(KEY_SEARCH, "").orEmpty().split('\n').filter { it.isNotBlank() }
+        set(value) = prefs.edit().putString(KEY_SEARCH, value.take(12).joinToString("\n")).apply()
+
+    fun rememberSearch(term: String) {
+        val clean = term.trim()
+        if (clean.isEmpty()) return
+        searchHistory = listOf(clean) + searchHistory.filterNot { it == clean }
+    }
+
+    fun forgetSearch(term: String) {
+        searchHistory = searchHistory.filterNot { it == term }
+    }
+
+    fun clearSearchHistory() {
+        prefs.edit().remove(KEY_SEARCH).apply()
+    }
+
     fun llmConfig(): LlmConfig = LlmConfig(
         enabled = llmEnabled && llmApiKey.isNotBlank(),
         apiKey = llmApiKey,
@@ -108,5 +126,6 @@ class SettingsStore(context: Context) {
         const val KEY_LLM_KEY = "llm_api_key"
         const val KEY_LLM_MODEL = "llm_model"
         const val KEY_LLM_URL = "llm_base_url"
+        const val KEY_SEARCH = "search_history"
     }
 }

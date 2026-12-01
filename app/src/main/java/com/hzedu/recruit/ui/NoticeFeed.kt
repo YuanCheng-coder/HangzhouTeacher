@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hzedu.recruit.data.Commute
 import com.hzedu.recruit.data.NoticeRules
+import com.hzedu.recruit.data.SearchSuggest
 import com.hzedu.recruit.model.Employment
 import com.hzedu.recruit.model.Notice
 import com.hzedu.recruit.model.Stage
@@ -36,7 +37,9 @@ fun yearScoped(state: UiState, today: LocalDate): List<Notice> {
         val inYear = !state.thisYearOnly || notice.publishedOn?.startsWith(today.year.toString()) == true
         val inDistrict = state.district == null || notice.district == state.district
         val query = state.query.trim()
-        val matchesQuery = query.isEmpty() || query in notice.title
+        val matchesQuery = query.isEmpty() ||
+            SearchSuggest.matches(query, notice.title) ||
+            SearchSuggest.matches(query, notice.district)
         inYear && inDistrict && matchesQuery
     }
 }

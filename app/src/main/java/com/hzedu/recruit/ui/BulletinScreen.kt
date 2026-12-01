@@ -50,9 +50,9 @@ fun BulletinScreen(
     state: UiState,
     onRefresh: () -> Unit,
     onOpenNotice: (Notice) -> Unit,
+    onOpenSearch: () -> Unit,
     onEmployment: (Employment?) -> Unit,
     onDistrict: (String?) -> Unit,
-    onQuery: (String) -> Unit,
     onToggleYear: () -> Unit,
     onToggleSigning: () -> Unit,
     onShowAll: () -> Unit,
@@ -76,20 +76,16 @@ fun BulletinScreen(
             TabText("编外", state.employment == Employment.CONTRACT, { onEmployment(Employment.CONTRACT) }, Modifier.weight(1f))
             TabText("报名中", state.signingOnly, onToggleSigning, Modifier.weight(1f))
         }
-        TextField(
-            value = state.query,
-            onValueChange = onQuery,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            singleLine = true,
-            placeholder = { Text("搜索公告、学校、学科") },
-            shape = RoundedCornerShape(18.dp),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                cursorColor = RadarRed,
-            ),
+        Text(
+            text = state.query.ifBlank { "搜索公告、学校、学科" },
+            color = if (state.query.isBlank()) Muted else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .clickable(onClick = onOpenSearch)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 12.dp),

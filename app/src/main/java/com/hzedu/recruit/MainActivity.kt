@@ -42,6 +42,7 @@ import com.hzedu.recruit.ui.DetailScreen
 import com.hzedu.recruit.ui.FeedScreen
 import com.hzedu.recruit.ui.MineScreen
 import com.hzedu.recruit.ui.RecruitViewModel
+import com.hzedu.recruit.ui.SearchScreen
 import com.hzedu.recruit.ui.SignupScreen
 import com.hzedu.recruit.ui.theme.HzTheme
 import com.hzedu.recruit.ui.theme.Muted
@@ -66,6 +67,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var tab by remember { mutableStateOf(Tab.Feed) }
     var selectedUrl by remember { mutableStateOf<String?>(null) }
+    var searchOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var canNotify by remember { mutableStateOf(notificationsAllowed(context)) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -76,6 +78,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+    BackHandler(enabled = searchOpen && selectedUrl == null) { searchOpen = false }
     BackHandler(enabled = selectedUrl != null) { selectedUrl = null }
 
     val notice = state.notices.find { it.url == selectedUrl }
@@ -89,6 +92,15 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
     }
     if (selectedUrl != null) {
         LaunchedEffect(selectedUrl) { selectedUrl = null }
+    }
+    if (searchOpen) {
+        SearchScreen(
+            state = state,
+            onQuery = viewModel::setQuery,
+            onOpenNotice = { selectedUrl = it.url },
+            onClose = { searchOpen = false },
+        )
+        return
     }
 
     Scaffold(
@@ -126,7 +138,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
                     state = state,
                     onRefresh = viewModel::refresh,
                     onOpenNotice = { selectedUrl = it.url },
-                    onOpenBulletin = { tab = Tab.Bulletin },
+                    onOpenSearch = { searchOpen = true },
                     onShowAll = {
                         viewModel.showAll()
                         tab = Tab.Bulletin
@@ -148,9 +160,9 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
                     state = state,
                     onRefresh = viewModel::refresh,
                     onOpenNotice = { selectedUrl = it.url },
+                    onOpenSearch = { searchOpen = true },
                     onEmployment = viewModel::setEmployment,
                     onDistrict = viewModel::setDistrict,
-                    onQuery = viewModel::setQuery,
                     onToggleYear = viewModel::toggleYear,
                     onToggleSigning = viewModel::toggleSigning,
                     onShowAll = viewModel::showAll,
