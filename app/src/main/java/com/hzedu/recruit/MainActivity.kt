@@ -1,17 +1,11 @@
 package com.hzedu.recruit
 
-import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.Home
@@ -34,9 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hzedu.recruit.ui.BulletinScreen
@@ -85,16 +76,6 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
     var calendarOpen by remember { mutableStateOf(false) }
     var weekOpen by remember { mutableStateOf(false) }
     var favoritesOpen by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    var canNotify by remember { mutableStateOf(notificationsAllowed(context)) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        canNotify = notificationsAllowed(context)
-    }
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33 && !canNotify) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
     BackHandler(enabled = searchOpen && selectedUrl == null) { searchOpen = false }
     BackHandler(enabled = calendarOpen && selectedUrl == null) { calendarOpen = false }
     BackHandler(enabled = weekOpen && selectedUrl == null) { weekOpen = false }
@@ -215,9 +196,7 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
                 Tab.Signup -> SignupScreen()
                 Tab.Mine -> MineScreen(
                     state = state,
-                    notificationsEnabled = canNotify,
-                    onReminderTime = viewModel::setReminderTime,
-                    onReminderEnabled = viewModel::setReminderEnabled,
+                    onSaveAddress = viewModel::saveHomeAddress,
                     onUseCurrentAddress = viewModel::useCurrentAddress,
                     onOpenFavorites = { favoritesOpen = true },
                     onFollowedSubjects = viewModel::setFollowedSubjects,
@@ -228,13 +207,3 @@ private fun AppRoot(viewModel: RecruitViewModel = viewModel()) {
     }
 }
 
-private fun notificationsAllowed(context: Context): Boolean {
-    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
-    if (Build.VERSION.SDK_INT >= 33) {
-        return ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-    return true
-}

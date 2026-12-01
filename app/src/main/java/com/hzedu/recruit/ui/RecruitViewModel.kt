@@ -68,7 +68,8 @@ class RecruitViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(loading = cached.isEmpty(), notices = cached, syncedAt = syncedAt) }
             remeasure(cached)
             refresh()
-            launch(Dispatchers.IO) { ReminderScheduler.ensure(app) }
+            settings.reminderEnabled = false
+            launch(Dispatchers.IO) { ReminderScheduler.reschedule(app) }
         }
     }
 
