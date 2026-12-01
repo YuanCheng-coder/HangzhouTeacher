@@ -39,6 +39,7 @@ import com.hzedu.recruit.model.employmentLabel
 import com.hzedu.recruit.model.formatMonthDay
 import com.hzedu.recruit.ui.theme.Muted
 import com.hzedu.recruit.ui.theme.RadarRed
+import com.hzedu.recruit.ui.theme.Sage
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -122,7 +123,7 @@ fun RadarNoticeCard(
                     modifier = Modifier
                         .padding(start = 6.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(RadarRed.copy(alpha = 0.12f))
+                        .background(Sage)
                         .padding(horizontal = 5.dp, vertical = 1.dp),
                 )
             }

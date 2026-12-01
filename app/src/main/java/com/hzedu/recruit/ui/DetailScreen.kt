@@ -41,6 +41,7 @@ import com.hzedu.recruit.model.Notice
 import com.hzedu.recruit.model.employmentLabel
 import com.hzedu.recruit.model.formatMonthDay
 import com.hzedu.recruit.ui.theme.Amber
+import com.hzedu.recruit.ui.theme.Far
 import com.hzedu.recruit.ui.theme.Muted
 import com.hzedu.recruit.ui.theme.RadarRed
 import com.hzedu.recruit.ui.theme.Teal
@@ -134,7 +135,7 @@ fun DetailScreen(
                     color = when (commute.band) {
                         com.hzedu.recruit.data.CommuteBand.NEAR -> Teal
                         com.hzedu.recruit.data.CommuteBand.MID -> Amber
-                        com.hzedu.recruit.data.CommuteBand.FAR -> Color(0xFFB42318)
+                        com.hzedu.recruit.data.CommuteBand.FAR -> Far
                     },
                     fontWeight = FontWeight.SemiBold,
                 )

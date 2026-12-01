@@ -40,6 +40,7 @@ import com.hzedu.recruit.data.SignupCalendar
 import com.hzedu.recruit.model.Notice
 import com.hzedu.recruit.ui.theme.Muted
 import com.hzedu.recruit.ui.theme.RadarRed
+import com.hzedu.recruit.ui.theme.Sage
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -233,7 +234,7 @@ private fun DayCell(
 ) {
     val background = when {
         selected -> RadarRed
-        date == today -> RadarRed.copy(alpha = 0.08f)
+        date == today -> Sage
         else -> Color.Transparent
     }
     val fg = when {
