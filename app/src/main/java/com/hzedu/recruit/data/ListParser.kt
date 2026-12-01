@@ -15,6 +15,18 @@ object ListParser {
     private val datePattern = Regex("(20\\d{2})[./-](\\d{1,2})[./-](\\d{1,2})")
     private val tags = Regex("(?is)<[^>]+>")
     private val navTitles = setOf("首页", "上页", "下页", "尾页", "刷新", "页码")
+    private val paragraph = Regex("(?is)<p\\b[^>]*>(.*?)</p>")
+    private val articleStarts = listOf(
+        Regex("""(?is)<div\b[^>]*class\s*=\s*["'][^"']*newscontent[^"']*["'][^>]*>"""),
+        Regex("""(?is)<div\b[^>]*class\s*=\s*["'][^"']*gsgg-text[^"']*["'][^>]*>"""),
+        Regex("""(?is)<div\b[^>]*id\s*=\s*["']zoom["'][^>]*>"""),
+        Regex("""(?is)<div\b[^>]*class\s*=\s*["'][^"']*bt_content[^"']*["'][^>]*>"""),
+        Regex("""(?is)<div\b[^>]*class\s*=\s*["'][^"']*TRS_Editor[^"']*["'][^>]*>"""),
+    )
+    private val articleEnd = Regex(
+        """(?is)<(?:div|footer)\b[^>]*(?:id\s*=\s*["']footer["']|class\s*=\s*["'][^"']*footer[^"']*["'])[^>]*>""",
+    )
+    private val chromeLines = setOf("打印", "关闭", "分享", "扫一扫", "打印本页", "关闭窗口")
 
     fun parse(html: String, siteBase: String): List<RawPost> {
         val blocks = listItem.findAll(html).map { it.groupValues[1] }.toList().ifEmpty { listOf(html) }
@@ -43,9 +55,48 @@ object ListParser {
     }
 
     fun plainText(html: String): String {
+        val stripped = stripEmbedded(html)
+        return unescape(tags.replace(stripped, " ")).replace(Regex("\\s+"), " ").trim()
+    }
+
+    /**
+     * 公告正文。从栏目正文容器里取段落，避开「当前位置」和页脚。
+     * 认不出容器时返回空字符串，调用方再退回整页纯文本。
+     */
+    fun articleText(html: String): String {
+        val stripped = stripEmbedded(html)
+        val start = articleStarts.firstNotNullOfOrNull { it.find(stripped) } ?: return ""
+        val rest = stripped.substring(start.range.last + 1)
+        val endAt = articleEnd.find(rest)?.range?.first ?: rest.length
+        val region = rest.substring(0, endAt)
+        val paragraphs = paragraph.findAll(region)
+            .map { paragraphPlain(it.groupValues[1]) }
+            .filter { it.isNotEmpty() && !isChrome(it) }
+            .toList()
+        return paragraphs.joinToString("\n\n")
+    }
+
+    private fun stripEmbedded(html: String): String {
         val withoutScript = Regex("(?is)<script\\b[^>]*>.*?</script>").replace(html, " ")
-        val withoutStyle = Regex("(?is)<style\\b[^>]*>.*?</style>").replace(withoutScript, " ")
-        return unescape(tags.replace(withoutStyle, " ")).replace(Regex("\\s+"), " ").trim()
+        return Regex("(?is)<style\\b[^>]*>.*?</style>").replace(withoutScript, " ")
+    }
+
+    private fun paragraphPlain(raw: String): String {
+        val withBreaks = raw.replace(Regex("(?is)<br\\s*/?>"), " ")
+        return unescape(tags.replace(withBreaks, " "))
+            .replace('\u00a0', ' ')
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    private fun isChrome(text: String): Boolean {
+        val compact = text.replace(" ", "")
+        if (compact.isEmpty()) return true
+        if (compact.startsWith("当前位置")) return true
+        if (compact.startsWith("首页>") || compact.startsWith("首页»")) return true
+        if (compact in chromeLines) return true
+        if ("版权所有" in compact || "ICP备" in compact) return true
+        return compact.startsWith("上一篇") || compact.startsWith("下一篇")
     }
 
     fun pageTitle(html: String): String? {

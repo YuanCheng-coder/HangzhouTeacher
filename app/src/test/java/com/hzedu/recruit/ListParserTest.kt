@@ -29,4 +29,25 @@ class ListParserTest {
         assertEquals("钱塘区公开招聘教师公告", posts[1].title)
         assertEquals("2026-11-23", posts[1].publishedOn)
     }
+
+    @Test
+    fun articleTextKeepsParagraphsAndSkipsTheBreadcrumb() {
+        val html = """
+            <div>当前位置：首页 > 人事信息 > 招聘公告</div>
+            <div class="newscontent newscontent_w">
+              <p>杭州第一技师学院是杭州市人力资源和社会保障局所属的事业单位。现公开招聘教师2名。</p>
+              <p>一、招聘岗位和条件</p>
+              <p>报名时间：2026年12月1日至12月5日。</p>
+            </div>
+            <div id="footer"><p>版权所有 杭州市人力资源和社会保障局</p></div>
+        """.trimIndent()
+
+        val text = ListParser.articleText(html)
+        assertEquals(
+            "杭州第一技师学院是杭州市人力资源和社会保障局所属的事业单位。现公开招聘教师2名。\n\n" +
+                "一、招聘岗位和条件\n\n" +
+                "报名时间：2026年12月1日至12月5日。",
+            text,
+        )
+    }
 }
